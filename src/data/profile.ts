@@ -10,7 +10,7 @@ export const profile = {
     "AI safety",
   ],
   bio:
-    "PhD in AI (Inria Paris, ALMAnaCH). I worked on pretraining data quality for Gaperon, an English-French LLM suite up to 24B, built LLM-curated pretraining data (Biomed-Enriched) and the CamemBERT-bio models, and study how LLM safety behavior changes across languages. Papers are signed Rian Touchent.",
+    "PhD in AI (Inria Paris, ALMAnaCH). I worked on pretraining data quality for Gaperon, an English-French LLM suite up to 24B, built LLM-curated pretraining data (Biomed-Enriched) and the CamemBERT-bio models, and study how LLM safety behavior changes across languages.",
   stats: {
     citations: 111,
     hIndex: 5,
@@ -34,7 +34,7 @@ export const profileFr = {
     "Sécurité de l'IA",
   ],
   bio:
-    "Docteur en IA (Inria Paris, ALMAnaCH). J'ai travaillé sur la qualité des données de pré-entraînement de Gaperon, une suite de LLM anglais-français jusqu'à 24B, construit des données de pré-entraînement annotées par LLM (Biomed-Enriched) et les modèles CamemBERT-bio, et j'étudie comment le comportement de sécurité des LLM change selon la langue. Mes articles sont signés Rian Touchent.",
+    "Docteur en IA (Inria Paris, ALMAnaCH). J'ai travaillé sur la qualité des données de pré-entraînement de Gaperon, une suite de LLM anglais-français jusqu'à 24B, construit des données de pré-entraînement annotées par LLM (Biomed-Enriched) et les modèles CamemBERT-bio, et j'étudie comment le comportement de sécurité des LLM change selon la langue.",
 };
 
 // Profiles that describe the same person, for search engines (schema.org sameAs).
