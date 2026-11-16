@@ -2,16 +2,19 @@
 export const profile = {
   name: "Rian Touchent-Saad",
   alternateName: "Rian Touchent",
-  role: "AI researcher, PhD in AI",
-  affiliation: "Inria Paris - Team ALMAnaCH",
-  shortBio:
-    "I train and evaluate LLMs, mainly in medicine.",
+  role: "AI Researcher",
+  affiliation: "Inria Paris",
+  taglines: [
+    "Multilingual pretraining data & LLM evaluation",
+    "Data quality for LLM training up to 24B",
+    "AI safety",
+  ],
   bio:
-    "My PhD was on information extraction from clinical reports using LLMs. I built CamemBERT-bio and ModernCamemBERT-bio, French biomedical language models. Papers are signed Rian Touchent.",
+    "PhD in AI (Inria Paris, ALMAnaCH). I worked on pretraining data quality for Gaperon, an English-French LLM suite up to 24B, built LLM-curated pretraining data (Biomed-Enriched) and the CamemBERT-bio models, and study how LLM safety behavior changes across languages. Papers are signed Rian Touchent.",
   stats: {
     citations: 111,
     hIndex: 5,
-    downloads: "25k+",
+    downloads: "190k+",
   },
   links: [
     { label: "GitHub", href: "https://github.com/Rian-T" },
@@ -24,11 +27,14 @@ export const profile = {
 
 export const profileFr = {
   ...profile,
-  role: "Docteur en IA, chercheur",
-  shortBio:
-    "J'entraîne et j'évalue des LLM, principalement en médecine.",
+  role: "Chercheur en IA",
+  taglines: [
+    "Données de pré-entraînement multilingues & évaluation des LLM",
+    "Qualité des données pour l'entraînement de LLM jusqu'à 24B",
+    "Sécurité de l'IA",
+  ],
   bio:
-    "Ma thèse portait sur l'extraction d'information dans les comptes rendus cliniques avec des LLM. J'ai créé CamemBERT-bio et ModernCamemBERT-bio, des modèles de langue biomédicaux pour le français. Mes articles sont signés Rian Touchent.",
+    "Docteur en IA (Inria Paris, ALMAnaCH). J'ai travaillé sur la qualité des données de pré-entraînement de Gaperon, une suite de LLM anglais-français jusqu'à 24B, construit des données de pré-entraînement annotées par LLM (Biomed-Enriched) et les modèles CamemBERT-bio, et j'étudie comment le comportement de sécurité des LLM change selon la langue. Mes articles sont signés Rian Touchent.",
 };
 
 // Profiles that describe the same person, for search engines (schema.org sameAs).

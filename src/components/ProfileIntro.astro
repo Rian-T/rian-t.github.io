@@ -9,8 +9,8 @@ interface Props {
 const { profile = profileEn, lang = "en" } = Astro.props;
 const t =
   lang === "fr"
-    ? { citations: "citations", downloads: "téléchargements de modèles / mois" }
-    : { citations: "citations", downloads: "model downloads / month" };
+    ? { citations: "citations", downloads: "téléchargements" }
+    : { citations: "citations", downloads: "downloads" };
 ---
 
 <section class="intro">
@@ -20,8 +20,12 @@ const t =
 
   <div class="intro-copy">
     <h1>{profile.name}</h1>
-    <p class="intro-meta">{profile.role} · {profile.affiliation}</p>
-    {profile.shortBio && <p class="short-bio">{profile.shortBio}</p>}
+    <p class="intro-meta">{profile.role} @ {profile.affiliation}</p>
+    {profile.taglines && (
+      <p class="short-bio">
+        {profile.taglines.map((line, i) => (<>{i > 0 && <br />}{line}</>))}
+      </p>
+    )}
     <p class="bio">{profile.bio}</p>
     
     {profile.stats && (

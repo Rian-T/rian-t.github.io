@@ -10,8 +10,8 @@ export function personJsonLd(lang: "en" | "fr") {
     jobTitle: lang === "fr" ? "Chercheur en intelligence artificielle" : "AI researcher",
     description:
       lang === "fr"
-        ? "Docteur en IA. Entraînement et évaluation de grands modèles de langage (LLM), principalement en médecine."
-        : "PhD in AI. Training and evaluation of large language models (LLMs), mainly in medicine.",
+        ? "Docteur en IA. Données de pré-entraînement multilingues, évaluation des LLM et sécurité de l'IA."
+        : "PhD in AI. Multilingual pretraining data, LLM evaluation and AI safety.",
     affiliation: { "@type": "Organization", name: "Inria Paris", url: "https://www.inria.fr" },
     alumniOf: [
       { "@type": "CollegeOrUniversity", name: "Sorbonne Université" },
@@ -20,6 +20,9 @@ export function personJsonLd(lang: "en" | "fr") {
     ],
     knowsAbout: [
       "Large language models",
+      "Pretraining data",
+      "Data quality",
+      "Multilingual NLP",
       "LLM training",
       "AI in medicine",
       "LLM evaluation",
