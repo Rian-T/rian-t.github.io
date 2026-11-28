@@ -952,6 +952,12 @@ input[type=range]::-webkit-slider-thumb{box-shadow:none}
 body.fields .cropkey{display:flex}
 body.fields .legend{display:none}
 @media (max-width:900px){.cropkey{top:auto;bottom:14px;left:8px;max-width:calc(100% - 70px)}.cropkey small{display:none}}
+
+.touchhint{position:absolute;inset:auto 0 45% 0;margin:auto;width:max-content;max-width:80%;background:var(--ink);color:var(--bg);padding:8px 12px;border-radius:3px;font-size:13px;z-index:6;pointer-events:none}
+body.nolegend .legend,body.nolegend .cropkey,body.nolegend .certain,body.nolegend .scale{display:none!important}
+#legToggle{font-size:12px}
+#legToggle[aria-pressed="false"]{color:var(--muted)}
+g.foot path{pointer-events:all}g.foot line{pointer-events:none}
 </style>
 </head>
 <body>
@@ -998,6 +1004,7 @@ body.fields .legend{display:none}
       <button type="button" id="zin" aria-label="Zoomer">+</button>
       <button type="button" id="zout" aria-label="Dézoomer">−</button>
       <button type="button" id="zfr" aria-label="Revenir à la France">France</button>
+      <button type="button" id="legToggle" aria-pressed="true" title="Afficher ou masquer les légendes (touche L)">Légendes</button>
     </div>
     <div class="mscale" id="mscale"><i></i><span></span></div>
     <div class="certain" id="certain" hidden>En trait plein, les données officielles (champs PAC, bâtiments, périmètres d'urbanisme). En hachures et tirets, les bâtiments estimés et les sites imaginés du plan.</div>
@@ -1340,6 +1347,7 @@ function zsize(){ const k=Z.k, dp=k>=DEEPK; [gNodes,gHubs,gLab,gP,gPL,gLinks].fo
   gBorder.selectAll("text").attr("font-size",10/k).attr("stroke-width",3/k);
   gH.selectAll("circle").attr("r",d=>Math.max(1.2,Math.sqrt(d[2])*0.55)/Math.sqrt(k));
   gV.selectAll("circle").attr("r",v=>(1.2+Math.sqrt(v.pop/1e5)*1.6)/Math.sqrt(k)).attr("stroke-width",.6/k);
+  { const fo=typeof fieldsOn==="function"&&fieldsOn(); gV.attr("display",fo?"none":null); gVL.attr("display",fo?"none":null); }
   gVL.selectAll("text").attr("font-size",10.5/k).attr("stroke-width",3/k).attr("x",v=>proj([v.lon,v.lat])[0]+5/k).attr("y",v=>proj([v.lon,v.lat])[1]+3.5/k);
   gLinks.selectAll("line").attr("stroke-width",1.3/k).attr("stroke-dasharray",`${3/k} ${4/k}`);
   gN.selectAll("path").attr("transform",d=>`translate(${proj([d[1],d[2]])}) scale(${1/k})`);
@@ -1504,7 +1512,7 @@ const CROPC={cer:["#d6c28c","Céréales"],mai:["#e3cf9c","Maïs"],ole:["#d1a75a"
 const cropOf=c=>CROPF[c]||"aut";
 const DEEP={plan:null,tr:null,index:null,det:{},loading:{},ver:0,focus:null};
 const merc2ll=p=>[p[0]/6378137*180/Math.PI,(2*Math.atan(Math.exp(p[1]/6378137))-Math.PI/2)*180/Math.PI];
-const gDet=gZ.insert("g",()=>gH.node()), gFoot=gZ.insert("g",()=>gNodes.node()), gRep=gZ.append("g");
+const gDet=gZ.insert("g",()=>gH.node()), gFoot=gZ.insert("g",()=>gNodes.node()).attr("class","foot"), gRep=gZ.append("g");
 let deepVer=-1;
 function loadDeep(){
   if(DEEP.plan||DEEP.loading.base) return;
@@ -1617,20 +1625,36 @@ const setLoad=()=>{ dLoad.hidden=!Object.keys(DEEP.loading).some(id=>id!=="base"
 let fillsHidden=false;
 function drawDeep(){
   const deep=Z.k>=DEEPK, fo=fieldsOn(); document.body.classList.toggle("deep",deep); document.body.classList.toggle("fields",fo);
-  if(fo!==fillsHidden){ fillsHidden=fo; gB.attr("display",fo?"none":null); gD.selectAll("path").style("fill-opacity",fo?0:null); }
+  if(fo!==fillsHidden){ fillsHidden=fo; gB.attr("display",fo?"none":null); gD.selectAll("path").style("fill-opacity",fo?0:null).style("pointer-events",fo?"none":null); }
   document.getElementById("certain").hidden=Z.k<SITEK||fieldsOn();
   paintDeep();
 }
-// survol des détails du canevas : champs, zones d'activités, réseaux de chaleur
-let hovRaf=0;
-svg.on("mousemove.deep",e=>{ if(Z.k<DEEPK||zoomBusy()||gFoot.node().contains(e.target)||gRep.node().contains(e.target)) return;
-  const [mx,my]=d3.pointer(e,svg.node()); if(hovRaf) return; hovRaf=requestAnimationFrame(()=>{ hovRaf=0;
-    const [x,y]=Z.invert([mx,my]); hctx.lineWidth=8/Z.k; let found=null;
-    for(const c of Object.values(DEEP.cv)){ if(x<c.bb[0]||x>c.bb[2]||y<c.bb[1]||y>c.bb[3]) continue;
-      for(const h of c.hit){ if(x<h.b[0]-4/Z.k||x>h.b[2]+4/Z.k||y<h.b[1]-4/Z.k||y>h.b[3]+4/Z.k) continue;
-        if(h.kind==="l"?hctx.isPointInStroke(h.p,x,y):hctx.isPointInPath(h.p,x,y)){ found=h; break; } } if(found) break; }
-    if(found) tip(e,found.html); else hideTip(); }); })
-  .on("mouseleave.deep",()=>hideTip());
+// Survol d'un champ : on interroge le registre parcellaire de l'IGN (WFS) au point visé, puis on surligne la parcelle.
+const RPG_GROUPS={1:"Blé tendre",2:"Maïs",3:"Orge",4:"Autres céréales",5:"Colza",6:"Tournesol",7:"Autres oléagineux",8:"Protéagineux (pois, féverole)",9:"Plantes à fibres (lin, chanvre)",10:"Semences",11:"Gel, terre sans production",12:"Gel industriel",13:"Autres gels",14:"Riz",15:"Légumineuses à grains",16:"Fourrage",17:"Estives et landes",18:"Prairie permanente",19:"Prairie temporaire",20:"Vergers",21:"Vignes",22:"Fruits à coque",23:"Oliviers",24:"Autres cultures industrielles",25:"Légumes ou fleurs",26:"Canne à sucre",27:"Arboriculture",28:"Divers"};
+const RPG_CODES={BTH:"Blé tendre d'hiver",BTP:"Blé tendre de printemps",BDH:"Blé dur d'hiver",MIS:"Maïs grain",MIE:"Maïs ensilage",ORH:"Orge d'hiver",ORP:"Orge de printemps",CZH:"Colza d'hiver",TRN:"Tournesol",BTN:"Betterave sucrière",PTC:"Pomme de terre",LUZ:"Luzerne",SOJ:"Soja",PPH:"Prairie permanente",PRL:"Prairie en rotation longue",PTR:"Prairie temporaire",VRC:"Vigne",TTH:"Triticale",AVH:"Avoine d'hiver",LIF:"Lin fibre",CHV:"Chanvre",FVL:"Féverole",PHI:"Pois d'hiver",PPR:"Pois de printemps",SNE:"Surface non exploitée",J5M:"Jachère de 5 ans ou moins",J6P:"Jachère de 6 ans ou plus",BOP:"Bois pâturé",SPH:"Surface pastorale herbacée",SPL:"Surface pastorale ligneuse"};
+const gHl=gZ.append("g").attr("class","rpg-hl").style("pointer-events","none");
+let rpgT=0, rpgAb=null, rpgLast="";
+function rpgQuery(e){
+  const [mx,my]=d3.pointer(e,svg.node()), ll=proj.invert(Z.invert([mx,my])), d=1e-5;
+  if(rpgAb) rpgAb.abort(); rpgAb=new AbortController();
+  const u="https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=RPG.LATEST:parcelles_graphiques&OUTPUTFORMAT=application/json&COUNT=6&BBOX="+[ll[1]-d,ll[0]-d,ll[1]+d,ll[0]+d].map(v=>v.toFixed(6)).join(",")+",urn:ogc:def:crs:EPSG::4326";
+  fetch(u,{signal:rpgAb.signal}).then(r=>r.json()).then(j=>{
+    const f=(j.features||[]).find(f=>d3.geoContains(f,ll));
+    if(!f){ gHl.selectAll("path").remove(); if(rpgLast){ rpgLast=""; hideTip(); } return; }
+    const p=f.properties, nom=RPG_CODES[p.code_cultu]||RPG_GROUPS[+p.code_group]||p.code_cultu, grp=RPG_GROUPS[+p.code_group];
+    rpgLast=p.num_parcel;
+    gHl.selectAll("path").data([f]).join("path").attr("d",path).attr("fill","none").attr("stroke",css("--ink")).attr("stroke-width",2).attr("vector-effect","non-scaling-stroke");
+    tip(e,`<b>${nom}</b>${grp&&!nom.startsWith(grp)?`<span style="display:block;color:var(--ink2)">${grp}</span>`:""}<span style="display:block;color:var(--ink2);margin-top:2px">Parcelle de ${fmt(p.surf_parc,1)} ha${p.bio?", en bio":""}, déclarée à la PAC (registre parcellaire, IGN)</span>`);
+  }).catch(()=>{});
+}
+svg.on("mousemove.rpg",e=>{ clearTimeout(rpgT); if(!fieldsOn()||zoomBusy()||e.target!==svg.node()&&!gD.node().contains(e.target)&&!gB.node().contains(e.target)) return;
+  rpgT=setTimeout(()=>rpgQuery(e),180); })
+  .on("mouseleave.rpg",()=>{ clearTimeout(rpgT); gHl.selectAll("path").remove(); rpgLast=""; })
+  .on("click.rpg",e=>{ if(fieldsOn()&&(e.target===svg.node()||gD.node().contains(e.target))) rpgQuery(e); });
+// téléphone : un doigt fait défiler la page, deux doigts déplacent la carte. On le dit une fois.
+{ const th=Object.assign(document.createElement("div"),{className:"touchhint",textContent:"Deux doigts pour déplacer ou zoomer la carte"}); th.hidden=true; document.getElementById("stage").appendChild(th); let tt=0, shown=0;
+  document.getElementById("stage").addEventListener("touchmove",e=>{ if(e.touches.length===1&&shown<2){ th.hidden=false; clearTimeout(tt); tt=setTimeout(()=>{ th.hidden=true; shown++; },1400); } },{passive:true}); }
+document.getElementById("legToggle").addEventListener("click",ev=>{ const on=document.body.classList.toggle("nolegend"); ev.currentTarget.setAttribute("aria-pressed",String(!on)); });
 // emprises au sol : grands projets privés (constatés + estimés) et sites du plan (imaginés, dimensionnés)
 function drawFoot(){
   if(!DEEP.plan||!proj) return;
@@ -1774,6 +1798,7 @@ document.addEventListener("keydown",e=>{ if(e.target.closest&&e.target.closest("
   if(e.key==="Escape"){ pinned=false; tipEl.hidden=true; }
   if(["1","2","3"].includes(e.key)&&window._setMode) window._setMode(["now","plan","real"][+e.key-1]);
   if((e.key==="p"||e.key==="P")&&!e.metaKey&&!e.ctrlKey) document.getElementById("sideToggle").click();
+  if((e.key==="l"||e.key==="L")&&!e.metaKey&&!e.ctrlKey) document.getElementById("legToggle").click();
   if(e.key==="ArrowRight"||e.key==="ArrowLeft"){ const bs=[...document.querySelectorAll("#goto button")]; if(!bs.length) return;
     let i=bs.findIndex(b=>b.getAttribute("aria-pressed")==="true"); i=(i+(e.key==="ArrowRight"?1:-1)+bs.length)%bs.length; bs[i].click(); } });
 fetch("geo.json").then(r=>r.json()).then(g=>{
