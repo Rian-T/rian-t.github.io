@@ -2,7 +2,6 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.css">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
@@ -10,7 +9,6 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Réseau public de tokens</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -957,6 +955,16 @@ body.fields .legend{display:none}
 .tip.pinned{pointer-events:auto;padding-right:30px}
 .tipx{position:absolute;top:4px;right:4px;width:24px;height:24px;border:0;background:transparent;color:var(--ink2);font-size:18px;line-height:1;cursor:pointer;border-radius:3px}
 .tipx:hover{background:var(--surface2);color:var(--ink)}
+
+.mstep{margin:14px 0 4px}
+.mrow{padding:8px 0;border-bottom:1px solid var(--line)}
+.mh{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.mh b{font-weight:600;font-size:14px}.mv{font-family:var(--f-display);font-weight:600;font-size:16px;white-space:nowrap}
+.mrow code{display:block;font-family:var(--f-body);font-size:12.5px;color:var(--ink2);margin-top:1px}
+.mf{display:flex;gap:8px;align-items:baseline;margin-top:3px;font-size:12px;color:var(--muted)}
+.tag{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;padding:1px 6px;border-radius:2px;border:1px solid currentColor;flex:none}
+.t-s{color:#2f7d4f}.t-e{color:#a06a12}.t-h{color:var(--ink2)}
+.mout{margin:6px 0 0;padding-left:18px;color:var(--ink2);font-size:13px}
 body.nolegend .legend,body.nolegend .cropkey,body.nolegend .certain,body.nolegend .scale{display:none!important}
 #legToggle{font-size:12px}
 #legToggle[aria-pressed="false"]{color:var(--muted)}
@@ -1019,6 +1027,7 @@ g.foot path{pointer-events:all}g.foot line{pointer-events:none}
       <button type="button" role="tab" data-tab="chiffres" aria-selected="true">Chiffres</button>
       <button type="button" role="tab" data-tab="reglages" aria-selected="false" class="not-real">Réglages</button>
       <button type="button" role="tab" data-tab="carte" aria-selected="false" class="not-real">Carte</button>
+      <button type="button" role="tab" data-tab="modele" aria-selected="false">Modèle</button>
       <button type="button" role="tab" data-tab="methode" aria-selected="false">Méthode</button>
     </div>
 
@@ -1088,6 +1097,8 @@ g.foot path{pointer-events:all}g.foot line{pointer-events:none}
           <div class="chip-row plan-only" data-k="ekimi"><span class="ck">Grand modèle, Wh par M tokens</span><span class="cg"><button type="button" data-v="17">17</button><button type="button" data-v="50">50</button><button type="button" data-v="75">75</button></span></div>
           <div class="chip-row plan-only" data-k="fill"><span class="ck">GPU la nuit</span><span class="cg"><button type="button" data-v="0">Au repos</button><button type="button" data-v="1">Entraînent</button></span></div>
           <p class="chip-help plan-only">La nuit, la demande tombe au tiers du pic de l'après-midi et une partie des GPU dort. Avec « Entraînent », ils servent à entraîner les modèles, ce qui évite d'acheter des GPU dédiés.</p>
+          <div class="chip-row plan-only" data-k="labs"><span class="ck">Labos qui fabriquent leur modèle</span><span class="cg"><button type="button" data-v="1">1, en commun</button><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button><button type="button" data-v="5">5</button></span></div>
+          <p class="chip-help plan-only">Chaque labo fabrique son modèle en entier, quel que soit son nombre d'usagers. L'inférence se partage, car le nombre de tokens ne change pas.</p>
           <div class="chip-row" data-k="co2m"><span class="ck">CO2 de l'électricité</span><span class="cg"><button type="button" data-v="moy">Mix moyen</button><button type="button" data-v="marg">Marginal</button></span></div>
         </div>
         <p class="chip-note" id="chipNote"></p>
@@ -1127,6 +1138,12 @@ g.foot path{pointer-events:all}g.foot line{pointer-events:none}
       </div>
     </section>
 
+    <section class="tab" data-tab="modele" role="tabpanel" hidden>
+      <p class="lede" id="modLede"></p>
+      <div id="modChain" class="mchain"></div>
+      <p class="lbl" style="margin-top:18px">Pas compté</p>
+      <ul class="mout" id="modOut"></ul>
+    </section>
     <section class="tab" data-tab="methode" role="tabpanel" hidden>
     <div class="folds">
       <details class="fold now-only">
@@ -1197,9 +1214,9 @@ const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim
 const fmt=(n,d=0)=>(+n).toLocaleString("fr-FR",{maximumFractionDigits:d,minimumFractionDigits:d});
 const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
 const GEN=[[3,"3 semaines"],[6,"6 semaines, rythme des labos"],[13,"3 mois"],[26,"6 mois"],[52.14,"1 an"],[104.3,"2 ans"]], E_GEN_TWH=2.5, RACE_W=6;
-const DEF={tok:430, fs:95, gen:4, life:6, chip:"nv", ekimi:50, fill:"0", co2m:"moy"};
+const DEF={labs:1, tok:430, fs:95, gen:4, life:6, chip:"nv", ekimi:50, fill:"0", co2m:"moy"};
 const CHIP={nv:1, hw:2.3}, CO2_MARG=350, KMEAN=0.68125, LF_PRIV=0.7, UNITS=[10,20,50,100,200,500,1000,2000,5000];
-const state={gen:4, life:6, chip:"nv", ekimi:50, fill:"0", co2m:"moy", mode:"plan", tab:"chiffres", tok:430, fs:95, hour:15, playing:false, runLeft:0, bg:"bassin", L:{villes:true,flash:true,kimi:true,train:true,nuke:true}};
+const state={labs:1, gen:4, life:6, chip:"nv", ekimi:50, fill:"0", co2m:"moy", mode:"plan", tab:"chiffres", tok:430, fs:95, hour:15, playing:false, runLeft:0, bg:"bassin", L:{villes:true,flash:true,kimi:true,train:true,nuke:true}};
 let POP=1, G, P, PROJ=[], depts=[], basins={}, proj, path, W=0, H=0, R=null;
 
 function load(h){ const k=[.36,.32,.3,.3,.32,.38,.5,.68,.86,.97,1,.98,.9,.94,.99,1,.97,.9,.82,.74,.66,.58,.48,.4,.36];
@@ -1207,7 +1224,7 @@ function load(h){ const k=[.36,.32,.3,.3,.32,.38,.5,.68,.86,.97,1,.98,.9,.94,.99
 
 function calc(){
   const cf=CHIP[state.chip], eF=P.E_FLASH*cf, eK=state.ekimi*cf;
-  P.TRAIN_MW=E_GEN_TWH*cf*(52.14/GEN[state.gen][0])*1000/8.76; P.GPU_LIFE=state.life;
+  P.TRAIN_MW=state.labs*E_GEN_TWH*cf*(52.14/GEN[state.gen][0])*1000/8.76; P.GPU_LIFE=state.life;
   const fs=state.fs/100, mix=fs*eF+(1-fs)*eK, tot=depts.reduce((a,d)=>a+d.actifs,0);
   const twhInf=tot*state.tok*365*mix/1e12, peakInf=twhInf/8.76*P.PEAK*1000, avgInf=peakInf/P.PEAK;
   const flashMW=peakInf*fs*eF/mix, kimiMW=peakInf-flashMW, nTrain=ORDER.filter(b=>basins[b].entrainement).length;
@@ -1260,7 +1277,8 @@ function panel(r){
   document.getElementById("kpis").innerHTML=[
     [fmt(r.twh,r.twh<10?1:0)+" TWh","consommation annuelle",r.twh/P.ELEC_FR_TWH,fmt(r.twh/P.ELEC_FR_TWH*100,1)+" % de la consommation française"],
     [fmt(r.peakTot/1000,2)+" GW","puissance en pointe, entraînement inclus",r.peakTot/1000/NUC_GW,fmt(r.peakTot/1000/NUC_GW*100)+" % du parc nucléaire (63 GW)"],
-    [fmt(P.TRAIN_MW*8.76/1000,1)+" TWh","par an pour fabriquer les modèles (pré-entraînement, RL et expériences)"+(GEN[state.gen][0]>RACE_W?", "+fmt(GEN[state.gen][0]/RACE_W,1)+" fois moins qu'au rythme des labos (une génération toutes les 6 semaines)":GEN[state.gen][0]<RACE_W?", plus que le rythme actuel des labos":", le rythme actuel des labos"),Math.min(1,RACE_W/GEN[state.gen][0]),"part du rythme des labos"],
+    ...(state.labs>1?[[fmt((state.labs-1)/state.labs*P.TRAIN_MW*8.76/1000,1)+" TWh","de fabrication en double ("+state.labs+" labos refont le même modèle). Le total est multiplié par "+fmt((r.twh)/(r.twh-(state.labs-1)/state.labs*P.TRAIN_MW*8.76/1000),2)+", pas par "+state.labs+", car l'inférence ne se duplique pas",(state.labs-1)/state.labs,"part en double dans la fabrication"]]:[]),
+    [fmt(P.TRAIN_MW*8.76/1000,1)+" TWh","par an pour fabriquer les modèles (pré-entraînement, RL et expériences)"+(()=>{ const x=GEN[state.gen][0]/RACE_W/state.labs; return x>1.05?", "+fmt(x,1)+" fois moins qu'un seul labo au rythme actuel (une génération toutes les 6 semaines)":x<0.95?", "+fmt(1/x,1)+" fois plus qu'un seul labo au rythme actuel":", autant qu'un seul labo au rythme actuel"; })(),Math.min(1,RACE_W*state.labs/GEN[state.gen][0]),"par rapport à un labo au rythme actuel"],
     [fmt(Math.round(r.gpu/1e4)*1e4),"GPU sur tout le réseau, "+fmt(Math.round(r.gpu/state.life/1e3)*1e3)+" à renouveler par an"],
     [fmt(r.util*100)+" %","utilisation moyenne des GPU"+(state.fill==="1"?", occupés la nuit pour entraîner":", au repos la nuit"),r.util],
     [fmt(r.co2*1e9/POP,1)+" kg","de CO2e par habitant et par an (électricité et puces seulement), "+fmt(r.co2,2)+" Mt au total",r.co2*1e9/POP/2000,"sur un budget de 2 t par habitant"],
@@ -1512,7 +1530,48 @@ let setPlayUI=()=>{};
 function setClock(){ const h=Math.floor(state.hour), m=Math.floor((state.hour-h)*60);
   document.getElementById("time").textContent=String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");
   document.getElementById("hour").value=state.hour; document.getElementById("load").textContent="demande "+fmt(load(state.hour)*100)+" % du max"; }
-function update(){ R=calc(); panel(R); draw(); }
+function update(){ R=calc(); panel(R); modelTab(R); draw(); }
+// Onglet Modèle : la chaîne de calcul, avec les valeurs du moment et la solidité de chaque hypothèse
+function modelTab(r){
+  const el=document.getElementById("modChain"); if(!el) return;
+  const cf=CHIP[state.chip], fs=state.fs/100, eF=P.E_FLASH*cf, eK=state.ekimi*cf, mix=fs*eF+(1-fs)*eK, act=depts.reduce((a,d)=>a+d.actifs,0);
+  const twhInf=r.twh-P.TRAIN_MW*8.76/1000, fab=P.TRAIN_MW*8.76/1000, g=co2g();
+  const S={s:["solide","donnée publique mesurée"],e:["estimé","calculé sur sources, avec marge d'incertitude"],h:["choix","hypothèse réglable du scénario"]};
+  const row=(n,f,v,k,src)=>`<div class="mrow"><div class="mh"><b>${n}</b><span class="mv">${v}</span></div><code>${f}</code><div class="mf"><span class="tag t-${k}" title="${S[k][1]}">${S[k][0]}</span><span>${src}</span></div></div>`;
+  const step=(t,rows)=>`<div class="mstep"><p class="lbl">${t}</p>${rows.join("")}</div>`;
+  document.getElementById("modLede").textContent="Tous les chiffres de la page viennent de ce calcul et suivent les réglages.";
+  el.innerHTML=[
+    step("1. Demande",[
+      row("Actifs","population active de 15 à 64 ans, par département",fmt(act/1e6,1)+" M","s","INSEE 2023"),
+      row("Usage","tokens par actif et par jour",fmt(state.tok)+" M","h","Réglages"),
+      row("Répartition","part du modèle rapide",fmt(state.fs,0)+" %","h","Réglages")]),
+    step("2. Énergie par token",[
+      row("Modèle rapide","Wh par million de tokens",fmt(eF,2)+" Wh","e","mesures publiques"+(cf>1?", ×"+fmt(cf,1)+" avec les puces Huawei":"")),
+      row("Grand modèle","Wh par million de tokens",fmt(eK,0)+" Wh","e","fourchette 17 à 75 (Réglages)"+(cf>1?", ×"+fmt(cf,1)+" avec les puces Huawei":"")),
+      row("Moyenne pondérée","rapide × part + grand × (1 − part)",fmt(mix,1)+" Wh","e","")]),
+    step("3. Inférence",[
+      row("Énergie","actifs × tokens × 365 × Wh moyen",fmt(twhInf,1)+" TWh","e",""),
+      row("Pointe","puissance moyenne (TWh ÷ 8 760 h) × 2,06",fmt(r.peakInf/1000,2)+" GW","e","horaires de bureau, pic à 15 h")]),
+    step("4. Fabrication des modèles",[
+      row("Une génération","pré-entraînement, apprentissage par renforcement et expériences",fmt(E_GEN_TWH*cf,1)+" TWh","e","électricité de R&D d'OpenAI en 2026 ÷ 7 sorties, 2 à 3,5 TWh"+(cf>1?", ×"+fmt(cf,1)+" avec les puces Huawei":"")),
+      row("Rythme","délai entre deux générations",GEN[state.gen][1],"h","labos 2026 (6 semaines)"),
+      row("Labos","chacun refait son modèle",String(state.labs),"h","1 = en commun"),
+      row("Énergie","labos × une génération × générations par an",fmt(fab,1)+" TWh","e","")]),
+    step("5. Résultats",[
+      row("Électricité","inférence + fabrication",fmt(r.twh,1)+" TWh","e",fmt(r.twh/P.ELEC_FR_TWH*100,1)+" % des "+P.ELEC_FR_TWH+" TWh consommés en France (RTE 2024)"),
+      row("Puissance de pointe",state.fill==="1"?"pointe d'inférence + fabrication qui ne tient pas dans les GPU libres la nuit":"pointe d'inférence + fabrication sur GPU dédiés",fmt(r.peakTot/1000,2)+" GW","e",state.fill==="1"?"la fabrication tourne d'abord la nuit sur les GPU d'inférence":"Réglages, GPU la nuit"),
+      row("GPU","pointe × 700 000 par GW",fmt(Math.round(r.gpu/1e4)*1e4),"e","baie GB200 NVL72 tout compris"+(cf>1?", ×"+fmt(cf,1)+" avec les puces Huawei":"")),
+      row("Renouvellement","GPU ÷ durée de vie",fmt(Math.round(r.gpu/state.life/1e3)*1e3)+" par an","h","durée de vie "+state.life+" ans (Réglages)"),
+      row("CO2e","(TWh × "+fmt(g,1)+" g/kWh + GPU × 280 kg ÷ durée de vie) ÷ habitants",fmt(r.co2*1e9/POP,1)+" kg par hab.","e","RTE 2024 (cycle de vie), fiche NVIDIA HGX B200, minimum"),
+      row("Eau","TWh × 1,8 L par kWh",fmt(r.eau,0)+" millions de m³","e","évaporation aux centrales, hors refroidissement sur site"),
+      row("Chaleur","TWh × 70 % récupérable × 50 % utilisée ÷ 10 MWh",fmt(Math.round(r.logements/1e4)*1e4)+" logements","e","chauffage annuel moyen d'un logement")]),
+    step("6. Où",[
+      row("Nœuds","modèle rapide, réparti selon les actifs","96","h","un par département de métropole, dans la plus grande ville"),
+      row("Pôles","grand modèle, un par bassin hydrographique","6","h","sites de 100 MW au plus sur 2 ha, en zone d'activités"),
+      row("Fabrication","sur les bassins en excédent électrique",String(ORDER.filter(b=>basins[b].entrainement).length)+" bassins","e","production moins consommation (ODRÉ)")])
+  ].join("");
+  document.getElementById("modOut").innerHTML=["Réseau électrique, transformateurs et stockage","Serveurs (hors GPU) et bâtiments, au-delà de la fiche NVIDIA","Effet rebond (une IA moins chère crée plus d'usages)","Emplois, salaires et formation","Usages à l'étranger des modèles fabriqués en France"].map(x=>`<li>${x}</li>`).join("");
+}
 function sizeKey(){ const el=document.getElementById("sizekey"); if(!el) return; const vals=[100,500,1000];
   el.innerHTML=vals.map(v=>{const r=K*Math.sqrt(v); return `<span style="display:inline-flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--ink2)"><svg width="${2*r+2}" height="${2*r+2}"><circle cx="${r+1}" cy="${r+1}" r="${r}" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>${v<1000?v+" MW":"1 GW"}</span>`;}).join(""); }
 function scaleLegend(){ const u=R.unit, el=document.getElementById("scale"); if(!el) return;
@@ -1833,7 +1892,7 @@ fetch("geo.json").then(r=>r.json()).then(g=>{
   const fs=document.getElementById("fs"); fs.value=state.fs; fs.addEventListener("input",()=>{state.fs=+fs.value; update();});
   document.querySelectorAll(".rst").forEach(b=>b.addEventListener("click",()=>{ const k=b.dataset.k; state[k]=DEF[k];
     if(k==="tok") use.value=Math.log10(state.tok); else document.getElementById(k).value=state[k]; update(); }));
-  document.querySelectorAll(".chip-row[data-k]").forEach(row=>row.addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; const k=row.dataset.k; state[k]=(k==="ekimi")?+b.dataset.v:b.dataset.v; update(); }));
+  document.querySelectorAll(".chip-row[data-k]").forEach(row=>row.addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; const k=row.dataset.k; state[k]=(k==="ekimi"||k==="labs")?+b.dataset.v:b.dataset.v; update(); }));
   document.getElementById("rstAll").addEventListener("click",()=>{ Object.assign(state,DEF); use.value=Math.log10(state.tok); ["fs","gen","life"].forEach(k=>document.getElementById(k).value=state[k]); update(); });
   // onglets
   const setTab=t=>{ state.tab=t; document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t)); document.querySelectorAll("section.tab").forEach(x=>x.hidden=x.dataset.tab!==t); };
