@@ -1,0 +1,1822 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.css">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Réseau public de tokens</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,650&display=swap">
+<style>
+/* Plan de réseau façon agence de l'eau : bassins officiels teintés, un nœud de modèle rapide par département, un pôle de grand modèle par bassin, entraînement sur les bassins en excédent électrique, flux animés sur une journée. Carte à gauche, pupitre à droite. */
+:root{
+  --bg:#eef1ee; --panel:#fbfcfa; --ink:#14201b; --ink2:#4a5a53; --muted:#7f8d86; --line:#d5ddd8; --land-edge:#ffffff;
+  --flash:#0e9f74; --kimi:#6250d6; --train:#e2621f; --nuke:#14201b; --warn:#b4231f;
+  --b-AP:#d8e3f3; --b-RM:#efe2cf; --b-SN:#dcebe0; --b-LB:#e6e0f2; --b-AG:#f3dfd6; --b-RMC:#d5ebeb;
+  --d0:#f3f1e8; --d1:#f2dcae; --d2:#e9a868; --d3:#d4673a; --d4:#a7311f;
+  --h0:#f4eff3; --h1:#efcadb; --h2:#e391b2; --h3:#c75282; --h4:#8e1f50; --heat:#b3245e;
+  --cap-fr:#2563c9; --cap-etr:#d4452c; --cap-mixte:#8a5cd6; --cap-inconnu:#8f9a95;
+  --surface:#f3f5f2; --surface2:#e5eae6; --line-strong:#b8c5be; --plan-soft:#e6f4ee; --now-soft:#faece8;
+  --f-display:"Bricolage Grotesque","Helvetica Neue",Arial,sans-serif;
+  --f-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0c1210; --panel:#121a17; --ink:#e6ece9; --ink2:#a6b4ad; --muted:#74827b; --line:#25302b; --land-edge:#0c1210;
+  --flash:#2fd39d; --kimi:#9a8cf0; --train:#f08a4a; --nuke:#e6ece9; --warn:#f06a62;
+  --b-AP:#1b2636; --b-RM:#2c271d; --b-SN:#1b2b21; --b-LB:#241f33; --b-AG:#2f211c; --b-RMC:#182b2b;
+  --d0:#1c2420; --d1:#3a3220; --d2:#5e3c1f; --d3:#83371f; --d4:#a8281c;
+  --h0:#1f1a1e; --h1:#3b2230; --h2:#652a45; --h3:#963260; --h4:#c84b7e; --heat:#f06a9c;
+  --cap-fr:#5b93ea; --cap-etr:#e8664b; --cap-mixte:#9a72e6; --cap-inconnu:#7d8a84;
+  --surface:#18221e; --surface2:#212e29; --line-strong:#384942; --plan-soft:#132a22; --now-soft:#2b1a17;
+  color-scheme:dark }}
+:root[data-theme="dark"]{
+  --bg:#0c1210; --panel:#121a17; --ink:#e6ece9; --ink2:#a6b4ad; --muted:#74827b; --line:#25302b; --land-edge:#0c1210;
+  --flash:#2fd39d; --kimi:#9a8cf0; --train:#f08a4a; --nuke:#e6ece9; --warn:#f06a62;
+  --b-AP:#1b2636; --b-RM:#2c271d; --b-SN:#1b2b21; --b-LB:#241f33; --b-AG:#2f211c; --b-RMC:#182b2b;
+  --d0:#1c2420; --d1:#3a3220; --d2:#5e3c1f; --d3:#83371f; --d4:#a8281c;
+  --h0:#1f1a1e; --h1:#3b2230; --h2:#652a45; --h3:#963260; --h4:#c84b7e; --heat:#f06a9c;
+  --cap-fr:#5b93ea; --cap-etr:#e8664b; --cap-mixte:#9a72e6; --cap-inconnu:#7d8a84;
+  --surface:#18221e; --surface2:#212e29; --line-strong:#384942; --plan-soft:#132a22; --now-soft:#2b1a17;
+  color-scheme:dark }
+
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:var(--f-body);
+  font-size:14px;
+  line-height:1.48;
+  -webkit-font-smoothing:antialiased;
+  --accent:var(--flash);
+  --accent-soft:var(--plan-soft);
+}
+body[data-mode="now"]{--accent:var(--cap-etr);--accent-soft:var(--now-soft)}
+body:not([data-mode="plan"]) .plan-only{display:none!important}
+body:not([data-mode="now"]) .now-only{display:none!important}
+body:not([data-mode="real"]) .real-only{display:none!important}
+body[data-mode="real"] .not-real{display:none!important}
+button,input,select{font:inherit;color:inherit}
+
+/* Structure générale : bandeau supérieur avec sélecteur de carte, scène à gauche, pupitre à droite */
+.app{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) clamp(400px,31vw,452px);
+  grid-template-rows:auto minmax(0,1fr);
+  height:100vh;
+  height:100dvh;
+}
+.topbar{
+  grid-column:1 / -1;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  padding:9px max(20px,env(safe-area-inset-right,0px)) 9px max(20px,env(safe-area-inset-left,0px));
+  background:var(--panel);
+  border-top:3px solid var(--accent);
+  border-bottom:1px solid var(--line);
+  min-width:0;
+}
+.title-wrap{min-width:0;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+h1{
+  font-family:var(--f-display);
+  font-weight:700;
+  font-size:23px;
+  line-height:1.1;
+  letter-spacing:-.02em;
+  margin:0;
+  text-wrap:balance;
+}
+
+/* Sélecteur de carte : action principale, très lisible sur stream et mobile */
+.modes{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  background:var(--bg);
+  border:1px solid var(--line-strong);
+  border-radius:8px;
+  padding:3px;
+  gap:3px;
+  flex-shrink:0;
+  width:clamp(360px,calc(31vw - 40px),412px);
+}
+.modes button{
+  position:relative;
+  border:1px solid transparent;
+  background:transparent;
+  border-radius:6px;
+  padding:7px 11px 7px 22px;
+  font-family:var(--f-display);
+  font-weight:700;
+  font-size:14.5px;
+  cursor:pointer;
+  color:var(--ink2);
+  line-height:1.2;
+  text-align:left;
+  transition:background-color .14s ease,color .14s ease,border-color .14s ease;
+}
+.modes button::before{
+  content:"";
+  position:absolute;
+  left:9px;
+  top:12px;
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:var(--muted);
+}
+.modes button[data-mode="now"]::before{background:var(--cap-etr)}
+.modes button[data-mode="plan"]::before{background:var(--flash)}
+.modes button small{
+  display:block;
+  font-family:var(--f-body);
+  font-weight:400;
+  font-size:11px;
+  color:var(--muted);
+  margin-top:1px;
+  line-height:1.25;
+}
+.modes button:hover:not([aria-pressed="true"]){
+  background:var(--surface);
+  color:var(--ink);
+}
+.modes button[aria-pressed="true"]{
+  background:var(--ink);
+  color:var(--panel);
+  border-color:var(--ink);
+}
+.modes button[aria-pressed="true"] small{
+  color:var(--panel);
+  opacity:.78;
+}
+
+/* Scène cartographique */
+.stage{position:relative;min-width:0;min-height:0;overflow:hidden}
+#map,#fx,#deep,#basemap{position:absolute;inset:0;width:100%;height:100%}
+#basemap{visibility:hidden}body.fields #basemap{visibility:visible}
+#basemap .maplibregl-ctrl-attrib{font-size:10px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #basemap canvas{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}}
+:root[data-theme="dark"] #basemap canvas{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}
+#deep{pointer-events:none}
+#map,#deep{transform-origin:0 0;will-change:transform}
+.dload{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:4px 10px;font-size:12.5px;color:var(--ink2);z-index:5}
+#fx{pointer-events:none}
+.bar{
+  position:absolute;
+  left:max(14px,env(safe-area-inset-left,0px));
+  right:14px;
+  top:12px;
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  align-items:center;
+  pointer-events:none;
+}
+.bar>*{pointer-events:auto}
+.pill{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  background:var(--panel);
+  border:1px solid var(--line-strong);
+  border-radius:999px;
+  padding:4px 12px 4px 5px;
+}
+.pill button.pp{
+  border:0;
+  background:var(--ink);
+  color:var(--panel);
+  width:30px;
+  height:30px;
+  border-radius:50%;
+  cursor:pointer;
+  display:grid;
+  place-items:center;
+  flex-shrink:0;
+}
+.pill .t{
+  font-family:var(--f-mono);
+  font-size:14.5px;
+  font-weight:500;
+  font-variant-numeric:tabular-nums;
+  min-width:3.1em;
+}
+.pill .ld{
+  font-size:12px;
+  color:var(--ink2);
+  min-width:10.6em;
+  white-space:nowrap;
+}
+.pill input{width:104px;height:24px}
+
+.seg{
+  display:flex;
+  background:var(--panel);
+  border:1px solid var(--line-strong);
+  border-radius:999px;
+  padding:3px;
+  gap:2px;
+  max-width:100%;
+}
+.seg button{
+  border:0;
+  background:transparent;
+  border-radius:999px;
+  padding:5px 11px;
+  font-size:12px;
+  font-weight:500;
+  cursor:pointer;
+  color:var(--ink2);
+  white-space:nowrap;
+  transition:background-color .12s ease,color .12s ease;
+}
+.seg button:hover:not([aria-pressed="true"]){background:var(--surface);color:var(--ink)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+
+.legend{
+  position:absolute;
+  left:max(14px,env(safe-area-inset-left,0px));
+  bottom:14px;
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:6px;
+  padding:8px 10px;
+  font-size:11.5px;
+  line-height:1.4;
+  color:var(--ink2);
+  display:grid;
+  gap:6px;
+  max-width:256px;
+}
+.legend .ramp{display:flex;gap:2px}
+.legend .ramp span{flex:1;height:8px;border-radius:2px}
+.legend .ends{display:flex;justify-content:space-between;font-family:var(--f-mono);font-size:10.5px;color:var(--ink)}
+
+.zhint{
+  position:absolute;
+  right:14px;
+  bottom:14px;
+  display:flex;
+  gap:6px;
+  align-items:center;
+  font-size:11.5px;
+  color:var(--ink2);
+  pointer-events:none;
+}
+.zhint>*{pointer-events:auto}
+.zhint span{
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:6px;
+  padding:5px 9px;
+}
+.zhint button{
+  font:inherit;
+  font-weight:600;
+  color:var(--panel);
+  background:var(--ink);
+  border:1px solid var(--ink);
+  border-radius:6px;
+  padding:5px 11px;
+  cursor:pointer;
+}
+.zhint button[hidden]{display:none}
+
+.tip{
+  position:absolute;
+  pointer-events:none;
+  background:var(--panel);
+  border:1px solid var(--line-strong);
+  border-radius:6px;
+  padding:9px 11px;
+  font-size:12.5px;
+  box-shadow:0 3px 12px rgba(14,24,20,.14);
+  width:254px;
+  z-index:5;
+}
+.tip b{font-family:var(--f-display);font-size:14.5px;display:block;margin-bottom:3px;color:var(--ink)}
+.tip .r{display:flex;justify-content:space-between;gap:12px;font-family:var(--f-mono);font-size:11.5px;color:var(--ink2);line-height:1.6}
+.tip .r span:first-child{font-family:var(--f-body)}
+
+/* Pupitre de droite : rythme éditorial, hiérarchie nette */
+aside{
+  background:var(--panel);
+  border-left:1px solid var(--line);
+  overflow-y:auto;
+  overflow-x:hidden;
+  padding:16px max(20px,env(safe-area-inset-right,0px)) 24px 20px;
+  display:flex;
+  flex-direction:column;
+  gap:16px;
+  min-width:0;
+}
+.lede{
+  color:var(--ink2);
+  margin:0;
+  font-size:13px;
+  line-height:1.5;
+}
+.sect{
+  padding-top:14px;
+  border-top:1px solid var(--line);
+  min-width:0;
+}
+.lbl{
+  font-size:11px;
+  color:var(--ink2);
+  text-transform:uppercase;
+  letter-spacing:.075em;
+  margin:0 0 10px;
+  font-weight:600;
+}
+
+/* Indicateurs : 2 ou 3 chiffres phares en grand, le reste en tableau sobre */
+.kpis{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:0 10px;
+  min-width:0;
+}
+.kpi{min-width:0}
+.kpi b{
+  display:block;
+  font-family:var(--f-mono);
+  font-weight:500;
+  font-variant-numeric:tabular-nums;
+  color:var(--ink);
+}
+.kpi span{
+  display:block;
+  font-size:12px;
+  color:var(--ink2);
+  line-height:1.35;
+}
+
+/* Mode Avec un plan : 2 chiffres phares (TWh, GW) + 6 secondaires en lignes */
+#kpis .kpi:nth-child(-n+2){
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-top:3px solid var(--flash);
+  border-radius:6px;
+  padding:11px 12px 10px;
+  margin-bottom:10px;
+}
+#kpis .kpi:nth-child(2){border-top-color:var(--kimi)}
+#kpis .kpi:nth-child(-n+2) b{
+  font-size:27px;
+  letter-spacing:-.03em;
+  line-height:1.08;
+  margin-bottom:4px;
+}
+#kpis .kpi:nth-child(-n+2) span{font-size:12px;line-height:1.35}
+
+/* Mode Sans plan : 1 chiffre phare pleine largeur (GW) + 2 ratios phares + 9 secondaires en lignes */
+#kpisNow .kpi:nth-child(1){
+  grid-column:1 / -1;
+  background:var(--now-soft);
+  border:1px solid var(--line);
+  border-left:3px solid var(--cap-etr);
+  border-radius:6px;
+  padding:11px 14px;
+  margin-bottom:8px;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:baseline;
+  gap:3px 12px;
+}
+#kpisNow .kpi:nth-child(1) b{
+  font-size:31px;
+  letter-spacing:-.03em;
+  line-height:1.05;
+  white-space:nowrap;
+}
+#kpisNow .kpi:nth-child(1) span{
+  flex:1 1 170px;
+  font-size:12.5px;
+  line-height:1.35;
+}
+#kpisNow .kpi:nth-child(2),
+#kpisNow .kpi:nth-child(3){
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-top:2px solid var(--cap-etr);
+  border-radius:6px;
+  padding:10px 12px;
+  margin-bottom:10px;
+}
+#kpisNow .kpi:nth-child(3){border-top-color:var(--cap-mixte)}
+#kpisNow .kpi:nth-child(2) b,
+#kpisNow .kpi:nth-child(3) b{
+  font-size:24px;
+  letter-spacing:-.025em;
+  line-height:1.1;
+  margin-bottom:4px;
+}
+#kpisNow .kpi:nth-child(2) span,
+#kpisNow .kpi:nth-child(3) span{font-size:11.5px;line-height:1.35}
+
+/* Indicateurs secondaires : registre tabulaire compact */
+#kpis .kpi:nth-child(n+3),
+#kpisNow .kpi:nth-child(n+4){
+  grid-column:1 / -1;
+  display:grid;
+  grid-template-columns:92px minmax(0,1fr);
+  gap:10px;
+  align-items:baseline;
+  padding:5.5px 2px;
+  border-top:1px solid var(--line);
+}
+#kpis .kpi:nth-child(n+3) b,
+#kpisNow .kpi:nth-child(n+4) b{
+  font-size:13.5px;
+  line-height:1.3;
+  white-space:nowrap;
+}
+#kpis .kpi:nth-child(n+3) span,
+#kpisNow .kpi:nth-child(n+4) span{
+  font-size:12px;
+  line-height:1.35;
+}
+
+.split{
+  display:flex;
+  height:11px;
+  border-radius:4px;
+  overflow:hidden;
+  gap:2px;
+  margin-top:12px;
+}
+.split span{display:block;height:100%}
+.splitleg{
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:space-between;
+  font-size:11.5px;
+  color:var(--ink2);
+  margin-top:6px;
+  gap:4px 10px;
+}
+.splitleg span{display:inline-flex;align-items:center;gap:5px}
+.splitleg span::before{content:"";width:8px;height:8px;border-radius:2px;flex-shrink:0}
+.splitleg span:nth-child(1)::before{background:var(--flash)}
+.splitleg span:nth-child(2)::before{background:var(--kimi)}
+.splitleg span:nth-child(3)::before{background:var(--train)}
+
+.insight{
+  font-size:12.5px;
+  line-height:1.48;
+  color:var(--ink);
+  background:var(--surface);
+  border-left:3px solid var(--accent);
+  border-radius:0 6px 6px 0;
+  padding:9px 12px;
+  margin-top:11px;
+}
+
+/* Curseurs confortables et lisibles */
+.controls{
+  display:grid;
+  gap:14px;
+}
+.ctl{display:grid;gap:6px;min-width:0}
+.ctl .top{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.ctl .top .lbl{margin:0;color:var(--ink);font-size:12px;text-transform:none;letter-spacing:0;font-weight:600}
+.ctl .vw{display:flex;align-items:center;gap:6px;margin-left:auto}
+.ctl .v{
+  white-space:nowrap;
+  font-family:var(--f-mono);
+  font-size:12.5px;
+  font-weight:500;
+  font-variant-numeric:tabular-nums;
+  color:var(--ink);
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:5px;
+  padding:2px 7px;
+}
+.rst{
+  border:1px solid var(--line-strong);
+  background:transparent;
+  border-radius:999px;
+  padding:2px 8px;
+  min-height:24px;
+  font-size:11px;
+  font-weight:500;
+  color:var(--ink);
+  cursor:pointer;
+}
+.rst:hover:not([disabled]){background:var(--surface)}
+.rst[disabled]{opacity:.35;border-color:var(--line);color:var(--muted);cursor:default}
+
+/* Style natif soigné des curseurs range (cible tactile confortable) */
+input[type=range]{
+  -webkit-appearance:none;
+  appearance:none;
+  width:100%;
+  height:30px;
+  margin:0;
+  background:transparent;
+  cursor:pointer;
+}
+input[type=range]::-webkit-slider-runnable-track{
+  height:6px;
+  border-radius:999px;
+  background:var(--surface2);
+  border:1px solid var(--line);
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;
+  appearance:none;
+  width:20px;
+  height:20px;
+  border-radius:50%;
+  background:var(--panel);
+  border:3px solid var(--ink);
+  margin-top:-8px;
+  transition:border-color .12s ease,transform .12s ease;
+}
+input[type=range]:hover::-webkit-slider-thumb{border-color:var(--accent)}
+input[type=range]:active::-webkit-slider-thumb{transform:scale(1.08);border-color:var(--accent)}
+input[type=range]::-moz-range-track{
+  height:6px;
+  border-radius:999px;
+  background:var(--surface2);
+  border:1px solid var(--line);
+}
+input[type=range]::-moz-range-thumb{
+  width:20px;
+  height:20px;
+  box-sizing:border-box;
+  border-radius:50%;
+  background:var(--panel);
+  border:3px solid var(--ink);
+  transition:border-color .12s ease,transform .12s ease;
+}
+input[type=range]:hover::-moz-range-thumb{border-color:var(--accent)}
+input[type=range]:active::-moz-range-thumb{transform:scale(1.08);border-color:var(--accent)}
+
+.pill input[type=range]::-webkit-slider-thumb{width:16px;height:16px;margin-top:-6px;border-width:2.5px}
+.pill input[type=range]::-moz-range-thumb{width:16px;height:16px;border-width:2.5px}
+
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.presets button{
+  border:1px solid var(--line-strong);
+  background:var(--panel);
+  border-radius:6px;
+  padding:5px 10px;
+  min-height:30px;
+  font-size:12px;
+  font-weight:500;
+  color:var(--ink2);
+  cursor:pointer;
+  transition:background-color .12s ease,color .12s ease,border-color .12s ease;
+}
+.presets button:hover:not([aria-pressed="true"]){background:var(--surface);color:var(--ink)}
+.presets button[aria-pressed="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+
+/* Couches & légende des projets */
+.layers{display:grid;gap:4px}
+.layers label{
+  display:grid;
+  grid-template-columns:auto auto 1fr;
+  gap:9px;
+  align-items:center;
+  font-size:13px;
+  padding:5px 7px;
+  margin:0 -7px;
+  border-radius:6px;
+  cursor:pointer;
+}
+.layers label:hover{background:var(--surface)}
+.layers input[type=checkbox]{width:15px;height:15px;margin:0;accent-color:var(--ink);cursor:pointer}
+.sw{width:12px;height:12px;border-radius:50%;display:inline-block;flex-shrink:0}
+.sw.sq{border-radius:2px;transform:rotate(45deg) scale(.82)}
+.sw.tri{width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:11px solid var(--nuke);border-radius:0}
+
+.keys{display:grid;gap:8px;font-size:12.5px}
+.keys-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
+.keys-grid div{display:grid;grid-template-columns:14px 1fr;gap:8px;align-items:center}
+.keys .st{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--ink2);display:inline-block}
+.keys .sub{font-size:12px;line-height:1.45;color:var(--ink2);margin:0}
+
+/* Blocs repliables (tableaux, méthode, constats, sources) */
+.folds{
+  border-top:1px solid var(--line);
+  margin-top:2px;
+  min-width:0;
+}
+details.fold{
+  border-bottom:1px solid var(--line);
+  min-width:0;
+}
+details.fold>summary{
+  list-style:none;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:12px 4px;
+  cursor:pointer;
+  font-family:var(--f-display);
+  font-size:15px;
+  font-weight:500;
+  color:var(--ink);
+  line-height:1.25;
+  user-select:none;
+}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary:hover{background:var(--surface)}
+details.fold>summary .meta{
+  display:inline-flex;
+  align-items:center;
+  gap:10px;
+  font-family:var(--f-body);
+  font-size:11.5px;
+  font-weight:400;
+  color:var(--muted);
+  flex-shrink:0;
+}
+details.fold>summary .meta::after{
+  content:"+";
+  font-family:var(--f-mono);
+  font-size:16px;
+  line-height:1;
+  color:var(--ink2);
+  width:18px;
+  text-align:center;
+}
+details.fold[open]>summary .meta::after{
+  content:"−";
+  color:var(--ink);
+}
+.fold-body{
+  padding:2px 2px 15px;
+  min-width:0;
+}
+
+/* Tableaux par bassin */
+.tw{overflow-x:auto;max-width:100%}
+.hubs{width:100%;border-collapse:collapse;font-size:12px;min-width:340px}
+.hubs th{
+  text-align:right;
+  font-weight:500;
+  color:var(--muted);
+  font-size:10.5px;
+  padding:4px 0 6px 6px;
+  border-bottom:1px solid var(--line-strong);
+  vertical-align:bottom;
+}
+.hubs th:first-child{text-align:left;padding-left:0}
+.hubs td{
+  padding:6px 0 6px 6px;
+  border-bottom:1px solid var(--line);
+  font-family:var(--f-mono);
+  text-align:right;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+.hubs td:first-child{font-family:var(--f-body);text-align:left;padding-left:0;white-space:normal}
+.hubs tr:last-child td{border-bottom:0}
+.hubs td small{display:block;color:var(--muted);font-family:var(--f-body);font-size:11px}
+.hubs .neg{color:var(--warn)}
+
+/* Textes de méthode et sources */
+.why{font-size:13px;line-height:1.55;color:var(--ink2);display:grid;gap:10px}
+.why p{margin:0}
+.why strong{color:var(--ink);font-weight:600}
+.checks{margin:0;padding-left:18px;display:grid;gap:7px}
+.checks li{line-height:1.5}
+.foot{font-size:12px;line-height:1.55;color:var(--ink2);display:grid;gap:9px}
+.foot p{margin:0}
+
+input:focus-visible,button:focus-visible,select:focus-visible,summary:focus-visible{
+  outline:2px solid var(--kimi);
+  outline-offset:2px;
+}
+
+/* Tablette et mobile (jusqu'à 390 px sans défilement horizontal) */
+@media (max-width:900px){
+  .app{
+    grid-template-columns:1fr;
+    grid-template-rows:auto auto auto;
+    height:auto;
+  }
+  .topbar{
+    flex-direction:column;
+    align-items:stretch;
+    gap:8px;
+    padding:10px max(14px,env(safe-area-inset-right,0px)) 10px max(14px,env(safe-area-inset-left,0px));
+  }
+  h1{font-size:20px}
+  .modes{width:100%}
+  .modes button{padding:7px 8px 7px 20px;font-size:13.5px}
+  .modes button::before{left:8px;top:11px}
+  .stage{height:clamp(310px,50vh,430px)}
+  .bar{left:10px;right:10px;top:10px;gap:6px}
+  .pill{gap:6px;padding:3px 10px 3px 4px;max-width:100%}
+  .pill button.pp{width:28px;height:28px}
+  .pill .t{font-size:13px;min-width:2.9em}
+  .pill input{width:62px}
+  .pill .ld{font-size:11px;min-width:auto}
+  .seg{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .seg::-webkit-scrollbar{display:none}
+  .seg button{padding:5px 9px;font-size:11.5px;flex-shrink:0}
+  .legend{display:none}
+  .zhint{right:10px;bottom:10px;font-size:10.5px;max-width:168px;flex-wrap:wrap;justify-content:flex-end}
+  .zhint span{display:none}
+  aside{
+    border-left:0;
+    border-top:1px solid var(--line);
+    overflow:visible;
+    padding:14px max(16px,env(safe-area-inset-right,0px)) 28px max(16px,env(safe-area-inset-left,0px));
+  }
+  #kpis .kpi:nth-child(-n+2) b{font-size:24px}
+  #kpisNow .kpi:nth-child(1) b{font-size:27px}
+  #kpisNow .kpi:nth-child(2) b,
+  #kpisNow .kpi:nth-child(3) b{font-size:22px}
+  #kpis .kpi:nth-child(n+3),
+  #kpisNow .kpi:nth-child(n+4){grid-template-columns:86px minmax(0,1fr);gap:8px}
+  .keys-grid{grid-template-columns:1fr}
+}
+/* dock de réglages : toujours visible */
+.dock{display:block}
+.dock-handle{display:none}
+.dock-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.dock-head .lbl{margin:0}
+.rst-all{border:1px solid var(--line-strong);background:transparent;border-radius:999px;padding:2px 10px;font-size:11.5px;color:var(--ink2);cursor:pointer}
+.rst-all:hover{background:var(--surface);color:var(--ink)}
+.sliders{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.sliders .ctl{display:grid;grid-template-columns:118px minmax(0,1fr) auto;column-gap:10px;align-items:center;gap:0 10px}
+.sliders .ctl .top{display:contents}
+.sliders .ctl .top .lbl{grid-column:1;grid-row:1}
+.sliders .ctl .vw{grid-column:3;grid-row:1;margin:0}
+.sliders .ctl input[type=range]{grid-column:2;grid-row:1;margin:0;min-width:0}
+.sliders .ctl .v{min-width:4.6em;text-align:center}
+.rst{font-size:12px}
+.sliders .ctl .top{flex-wrap:nowrap}
+.sliders .ctl .top .lbl{font-size:12px;white-space:normal;line-height:1.2;min-width:0}
+.sliders .ctl .v{font-size:12px;padding:1px 6px}
+.dock .presets{margin-top:8px}
+.dock .presets button{padding:3px 9px;font-size:11.5px}
+.chips{display:grid;gap:5px;margin-top:6px}
+.pre-row{margin-top:8px}
+.rst{width:24px;height:24px;padding:0;display:grid;place-items:center;border-radius:50%}
+.chip-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.ck{font-size:11.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.cg{display:flex;flex-shrink:0;border:1px solid var(--line-strong);border-radius:999px;padding:2px;gap:2px}
+.cg button{border:0;background:transparent;border-radius:999px;padding:2px 9px;font-size:11.5px;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.cg button:hover:not([aria-pressed="true"]){background:var(--surface);color:var(--ink)}
+.cg button[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+.chip-note{margin:8px 0 0;font-size:11px;color:var(--ink2);line-height:1.4}
+.chip-note:empty{display:none}
+.scale{position:absolute;right:14px;bottom:52px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:11.5px;color:var(--ink2);display:flex;gap:10px;align-items:center;pointer-events:none}
+.scale i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px;vertical-align:1px}
+.scale b{font-family:var(--f-mono);font-weight:500;color:var(--ink)}
+@media (max-width:900px){
+  .sliders{grid-template-columns:1fr}
+  .scale{right:10px;bottom:10px;font-size:10.5px;padding:3px 7px;gap:7px}
+}
+/* onglets de la barre latérale */
+.tabs{position:sticky;top:-16px;z-index:6;display:flex;gap:2px;margin:-16px -20px 0;padding:10px 20px 0;background:var(--panel);border-bottom:1px solid var(--line-strong)}
+.tabs button{border:0;background:transparent;padding:8px 10px 9px;font:inherit;font-size:13px;font-weight:600;color:var(--ink2);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink)}
+.tab{display:flex;flex-direction:column;gap:16px;min-width:0}
+.tab[hidden]{display:none!important}
+.mini{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:8px}
+.mini div{display:flex;flex-direction:column;gap:1px;min-width:0}
+.mini b{font-family:var(--f-mono);font-size:15px;font-weight:600;color:var(--ink)}
+.mini span{font-size:11px;color:var(--ink2)}
+.chip-help{margin:2px 0 4px;font-size:11.5px;line-height:1.4;color:var(--ink2)}
+.kpi .mbar{grid-column:1/-1;display:block;height:5px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:5px}
+.kpi .mbar i{display:block;height:100%;background:var(--ink2);border-radius:3px}
+.kpi .mref{grid-column:1/-1;font-size:10.5px;color:var(--muted);margin-top:2px}
+/* panneau masquable */
+.side-toggle{border:1px solid var(--line-strong);background:transparent;border-radius:8px;padding:7px 11px;font:inherit;font-size:12.5px;font-weight:600;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.side-toggle:hover{background:var(--surface);color:var(--ink)}
+body[data-side="off"] .app{grid-template-columns:minmax(0,1fr)}
+body[data-side="off"] aside{display:none}
+/* vue taille réelle */
+.real{position:absolute;inset:0;background:var(--surface);z-index:3}
+body[data-mode="real"] .bar,body[data-mode="real"] .legend,body[data-mode="real"] .zhint,body[data-mode="real"] .scale{display:none!important}
+.real svg{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.real svg:active{cursor:grabbing}
+.rbar{position:absolute;left:14px;right:14px;top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;pointer-events:none}
+.rbar>*{pointer-events:auto}
+.rkey{position:absolute;left:14px;bottom:14px;max-width:300px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:11.5px;color:var(--ink2);display:grid;gap:4px}
+.rkey .k{display:flex;align-items:center;gap:7px}
+.rkey .k i{width:12px;height:12px;border-radius:2px;flex-shrink:0}
+.rscale{position:absolute;right:14px;bottom:14px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 9px;font-size:11.5px;color:var(--ink2);display:flex;flex-direction:column;gap:3px;align-items:flex-start}
+.rscale i{display:block;height:5px;border:1.5px solid var(--ink);border-top:0}
+.site-list{display:grid;gap:6px}
+.site-list button{display:flex;justify-content:space-between;gap:10px;align-items:baseline;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 10px;font:inherit;font-size:13px;color:var(--ink);cursor:pointer}
+.site-list button small{color:var(--ink2);font-size:11.5px;white-space:nowrap}
+.site-list button[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.rfacts{display:grid;gap:10px}
+.rfacts h3{margin:0;font-family:var(--f-display);font-size:18px}
+.rfacts .sub{margin:0;font-size:12.5px;color:var(--ink2)}
+.rfacts p{margin:0;font-size:12.5px;line-height:1.5;color:var(--ink2)}
+.rfacts a{color:var(--ink)}
+.cult{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11.5px;color:var(--ink2)}
+.cult span{display:inline-flex;align-items:center;gap:5px}
+.cult i{width:9px;height:9px;border-radius:2px;display:inline-block}
+.sizekey{display:flex;align-items:flex-end;gap:10px}
+.sizekey svg{overflow:visible}
+@media (max-width:900px){
+  .tabs{margin:-14px -16px 0;padding:6px 12px 0}
+  .tabs button{padding:8px 8px;font-size:12.5px}
+  .rkey{display:none}
+  .rbar{left:10px;right:10px;top:10px}
+}
+@media (min-width:901px){ .modes{grid-template-columns:repeat(3,minmax(0,1fr))} }
+/* navigation sur la carte */
+body[data-mode="real"] .nav{display:none!important}
+.pick{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:14px 0}.pick label{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;font-size:12px;color:var(--ink2)}.pick select{width:100%;min-width:0;text-overflow:ellipsis;font:inherit;font-size:13px;padding:7px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);max-width:100%}
+.nav{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);max-width:calc(100% - 330px);z-index:4}
+.goto{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;background:var(--panel);border:1px solid var(--line-strong);border-radius:10px;padding:4px}
+.goto:empty{display:none}
+.goto button{border:0;background:transparent;border-radius:7px;padding:5px 9px;font:inherit;font-size:12px;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.goto button:hover{background:var(--surface);color:var(--ink)}
+.goto button[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+.goto button small{opacity:.75;margin-left:4px}
+.goto .sep{width:1px;background:var(--line-strong);margin:4px 2px}
+.zctl{position:absolute;right:14px;top:62px;display:flex;flex-direction:column;gap:4px;z-index:4}
+.zctl button{min-width:34px;height:32px;border:1px solid var(--line-strong);background:var(--panel);border-radius:8px;font:inherit;font-size:16px;font-weight:600;color:var(--ink);cursor:pointer;padding:0 8px}
+.zctl #zfr{font-size:11.5px}
+.zctl button:hover{background:var(--surface)}
+#zreset{display:none!important}
+.mscale{position:absolute;right:14px;bottom:14px;display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:11px;color:var(--ink2);z-index:4;pointer-events:none}
+.mscale i{display:block;height:5px;border:1.5px solid var(--ink);border-top:0}
+.certain{position:absolute;left:14px;bottom:14px;max-width:280px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:11px;color:var(--ink2);z-index:4}
+.scale{bottom:40px}
+body.deep .legend,body.deep .scale{display:none}
+body[data-mode="real"] .bar,body[data-mode="real"] .scale{display:none}
+body[data-mode="now"] .pill{display:none}
+@media (max-width:900px){ .nav{left:10px;right:10px;transform:none;max-width:none;bottom:10px} .goto{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start} .mscale{bottom:58px;right:10px} .zctl{top:auto;bottom:92px;right:10px} .certain{display:none} }
+/* ===== Passe finale d'interface : cartographie éditoriale, sobre. Aplats, filets fins, peu d'arrondis, pas d'ombres. ===== */
+:root{
+  --f-display:"Source Serif 4",Georgia,"Times New Roman",serif;
+  --f-body:"Source Sans 3","Segoe UI",system-ui,-apple-system,sans-serif;
+  --f-mono:"Source Sans 3","Segoe UI",system-ui,sans-serif;
+  --r:3px;
+}
+body{font-size:14.5px;line-height:1.5;font-feature-settings:"tnum" 1}
+h1{font-weight:650;font-size:24px;letter-spacing:-.01em}
+.topbar{border-top:0;padding-block:8px}
+/* sélecteur de carte : trois intitulés soulignés, pas de bloc noir */
+.modes{background:transparent;border:0;padding:0;gap:4px;grid-template-columns:repeat(3,auto);width:auto}
+.modes button{border:0;border-bottom:2px solid transparent;border-radius:0;padding:6px 12px 7px 20px;font-family:var(--f-body);font-weight:600;font-size:15px;color:var(--ink2)}
+.modes button::before{top:13px;left:6px}
+.modes button small{font-weight:400;color:var(--muted)}
+.modes button:hover:not([aria-pressed="true"]){background:transparent;color:var(--ink);border-bottom-color:var(--line-strong)}
+.modes button[aria-pressed="true"]{background:transparent;color:var(--ink);border-color:transparent;border-bottom-color:var(--accent)}
+.modes button[aria-pressed="true"] small{color:var(--ink2)}
+body[data-mode="real"] .modes button[aria-pressed="true"]{border-bottom-color:var(--ink)}
+.side-toggle{border-radius:var(--r);background:transparent}
+/* commandes de la carte : petits panneaux plats */
+.pill,.seg,.cg,.goto,.legend,.certain,.scale,.zctl button,.presets button,.site-list button,.tip,.pick select{border-radius:var(--r)}
+.pill{padding:3px 10px 3px 4px;border-color:var(--line)}
+.pill button.pp{border-radius:2px}
+.seg{border-color:var(--line);padding:2px}
+.seg button,.cg button{border-radius:2px}
+.seg button[aria-pressed="true"],.cg button[aria-pressed="true"],.goto button[aria-pressed="true"],.presets button[aria-pressed="true"]{background:var(--surface2);color:var(--ink);font-weight:600;box-shadow:inset 0 -2px 0 var(--ink)}
+.goto{border-color:var(--line);padding:3px;gap:2px}
+.goto button{border-radius:2px;font-size:12.5px}
+.goto button small{opacity:1;color:var(--muted)}
+.zctl button{border-color:var(--line);box-shadow:none}
+.legend,.certain,.scale{border-color:var(--line);background:color-mix(in srgb,var(--panel) 94%,transparent)}
+/* légende et note de certitude en haut à gauche, sous les commandes : le bas reste à la barre « Aller à » */
+.legend{top:56px;bottom:auto;max-width:300px}
+.certain{top:14px;bottom:auto}
+body.deep .certain{top:56px}
+.scale{bottom:40px}
+.tip{box-shadow:0 1px 0 var(--line);border-color:var(--line-strong)}
+/* barre latérale */
+aside{background:var(--panel)}
+.tabs button{font-size:13.5px;padding:9px 12px 10px}
+.lbl{letter-spacing:.06em;font-size:11px;color:var(--muted)}
+.lede{font-size:14.5px;color:var(--ink2)}
+.kpi b{font-family:var(--f-display);font-weight:600;letter-spacing:-.01em}
+#kpis .kpi:nth-child(-n+2),#kpisNow .kpi:nth-child(1),#kpisNow .kpi:nth-child(3){background:transparent;border:0;border-top:2px solid var(--flash);border-radius:0;padding:10px 0 4px}
+#kpis .kpi:nth-child(2){border-top-color:var(--kimi)}
+#kpisNow .kpi:nth-child(-n+3){background:transparent;border:0;border-top:2px solid var(--cap-etr);border-radius:0;padding:10px 0 4px}
+#kpis .kpi:nth-child(-n+2) b,#kpisNow .kpi:nth-child(1) b{font-size:32px;line-height:1.05}
+.kpi .mbar{border-radius:0;height:3px}
+.kpi .mbar i{border-radius:0}
+.mini{border-radius:0;border:0;border-block:1px solid var(--line);background:transparent;padding-inline:0}
+.mini b{font-family:var(--f-display);font-weight:600;font-size:18px}
+.ctl .v,.ctl .vw input,.scale b{font-family:var(--f-body);font-weight:600}
+.rst,.rst-all{border-radius:var(--r)}
+.insight{border-radius:0}
+details.fold{border-radius:0}
+.site-list{gap:0;border-top:1px solid var(--line)}
+.site-list button{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:9px 2px;background:transparent}
+.site-list button:hover{background:var(--surface)}
+.site-list button[aria-pressed="true"]{box-shadow:inset 3px 0 0 var(--ink);padding-left:10px;font-weight:600;border-color:var(--line)}
+.rfacts h3{font-family:var(--f-display);font-weight:650;font-size:20px}
+input[type=range]::-webkit-slider-thumb{box-shadow:none}
+@media (max-width:900px){
+  .modes{grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
+  .modes button{padding:6px 6px 7px 16px;font-size:14px}
+  .modes button::before{left:4px}
+  .modes button small{display:none}
+  .legend{display:none}
+  .certain{display:none}
+  .side-toggle{display:none}
+}
+
+:root{--land:#f1ede4}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--land:#1e221c}}
+:root[data-theme="dark"]{--land:#1e221c}
+.cropkey{display:none;position:absolute;left:14px;top:56px;z-index:4;background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:6px 10px;font-size:12px;color:var(--ink2);max-width:min(560px,calc(100% - 90px));flex-wrap:wrap;gap:4px 12px;align-items:center}
+.cropkey span{display:inline-flex;align-items:center;gap:5px}.cropkey i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.cropkey small{flex-basis:100%;color:var(--muted);font-size:11px}
+body.fields .cropkey{display:flex}
+body.fields .legend{display:none}
+@media (max-width:900px){.cropkey{top:auto;bottom:14px;left:8px;max-width:calc(100% - 70px)}.cropkey small{display:none}}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header class="topbar">
+    <div class="title-wrap">
+      <h1><span class="plan-only">Réseau public de tokens</span><span class="now-only">Data centers recensés en 2026</span><span class="real-only">Les grands sites à taille réelle</span></h1>
+    </div>
+    <div class="modes" role="group" aria-label="Carte affichée">
+      <button type="button" data-mode="now" aria-pressed="false">Sans plan<small>Projets recensés en 2026</small></button>
+      <button type="button" data-mode="plan" aria-pressed="true">Avec un plan<small>Réseau public réparti</small></button>
+      <button type="button" data-mode="real" aria-pressed="false">Taille réelle<small>Surfaces au sol, champs, villes</small></button>
+    </div>
+    <button type="button" class="side-toggle" id="sideToggle" aria-expanded="true" aria-controls="side">Masquer le panneau</button>
+  </header>
+
+  <div class="stage" id="stage">
+    <div id="basemap" aria-hidden="true"></div>
+    <canvas id="deep" aria-hidden="true"></canvas>
+    <svg id="map" role="img" aria-label="Carte de France du réseau public de tokens par bassin hydrographique"></svg>
+    <canvas id="fx"></canvas>
+    <div class="bar">
+      <div class="pill">
+        <button class="pp" id="play" type="button" aria-label="Mettre en pause"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path id="icon" d="M2 1h3v10H2zM7 1h3v10H7z" fill="currentColor"/></svg></button>
+        <span class="t" id="time">10:00</span>
+        <input id="hour" type="range" min="0" max="23.99" step="0.05" value="10" aria-label="Heure de la journée">
+        <span class="ld" id="load"></span>
+      </div>
+      <div class="seg" role="group" aria-label="Fond de carte">
+        <button type="button" data-bg="bassin" aria-pressed="true">Bassins</button>
+        <button type="button" data-bg="sech" aria-pressed="false">Sécheresse 2017-2025</button>
+        <button type="button" data-bg="poste" aria-pressed="false">Postes 225-400 kV</button>
+        <button type="button" data-bg="chaleur" aria-pressed="false">Réseaux de chaleur</button>
+      </div>
+    </div>
+    <div class="legend" id="legend"></div>
+    <button id="zreset" type="button" hidden>Recentrer</button>
+    <div class="scale" id="scale"></div>
+    <div class="nav">
+      <div class="goto" id="goto" role="group" aria-label="Aller à"></div>
+    </div>
+    <div class="zctl">
+      <button type="button" id="zin" aria-label="Zoomer">+</button>
+      <button type="button" id="zout" aria-label="Dézoomer">−</button>
+      <button type="button" id="zfr" aria-label="Revenir à la France">France</button>
+    </div>
+    <div class="mscale" id="mscale"><i></i><span></span></div>
+    <div class="certain" id="certain" hidden>En trait plein, les données officielles (champs PAC, bâtiments, périmètres d'urbanisme). En hachures et tirets, les bâtiments estimés et les sites imaginés du plan.</div>
+    <div class="tip" id="tip" hidden></div>
+  </div>
+
+  <aside id="side">
+    <div class="tabs" role="tablist" aria-label="Panneau">
+      <button type="button" role="tab" data-tab="chiffres" aria-selected="true">Chiffres</button>
+      <button type="button" role="tab" data-tab="reglages" aria-selected="false" class="not-real">Réglages</button>
+      <button type="button" role="tab" data-tab="carte" aria-selected="false" class="not-real">Carte</button>
+      <button type="button" role="tab" data-tab="methode" aria-selected="false">Méthode</button>
+    </div>
+
+    <section class="tab" data-tab="chiffres" role="tabpanel">
+    <p class="lede now-only">Projets de data centers recensés en France en 2026. Chaque site s'implante seul, sans plan national.</p>
+    <p class="lede plan-only">Un nœud par département pour le modèle rapide, un pôle par bassin hydrographique pour le grand modèle. L'entraînement va sur les bassins en excédent électrique (données INSEE, RTE, ODRÉ et VigiEau).</p>
+
+    <p class="lede real-only">La même carte, à l'échelle du terrain. Les grands projets privés sur leurs périmètres connus, et les sites du plan dans des zones d'activités en ville. Choisissez un site ou zoomez.</p>
+    <div class="now-only">
+      <p class="lbl">Projets recensés en France métropolitaine</p>
+      <div class="kpis" id="kpisNow"></div>
+      <div class="insight" id="insightNow"></div>
+    </div>
+
+    <div class="plan-only">
+      <p class="lbl">Le réseau en France métropolitaine</p>
+      <div class="kpis" id="kpis"></div>
+      <div class="split" id="split" aria-hidden="true"></div>
+      <div class="splitleg" id="splitleg"></div>
+      <div class="insight" id="insight"></div>
+    </div>
+
+    <div class="real-only" id="realPanel"></div>
+    <div class="folds not-real">
+      <details class="fold plan-only">
+        <summary>Puissance en pointe par bassin<span class="meta">6 bassins</span></summary>
+        <div class="fold-body">
+          <div class="tw"><table class="hubs" id="hubs"></table></div>
+        </div>
+      </details>
+
+      <details class="fold now-only">
+        <summary>Projets actifs par bassin<span class="meta">6 bassins</span></summary>
+        <div class="fold-body">
+          <div class="tw"><table class="hubs" id="hubsNow"></table></div>
+        </div>
+      </details>
+
+    </div>
+    </section>
+
+    <section class="tab" data-tab="reglages" role="tabpanel" hidden>
+      <div class="mini" id="mini"></div>
+      <div class="dock" id="dock">
+        <div class="dock-head"><p class="lbl">Réglages</p><button type="button" class="rst-all" id="rstAll">Tout par défaut</button></div>
+        <div class="sliders">
+          <div class="ctl plan-only">
+            <div class="top"><p class="lbl">Tokens par actif et par jour</p><span class="vw"><span class="v" id="usev"></span><button type="button" class="rst" data-k="tok" aria-label="Usage par défaut" title="Valeur par défaut">↺</button></span></div>
+            <input id="use" type="range" min="0" max="3" step="0.01" aria-label="Tokens par jour et par actif, échelle logarithmique">
+          </div>
+          <div class="ctl plan-only">
+            <div class="top"><p class="lbl">Part du modèle rapide</p><span class="vw"><span class="v" id="fsv"></span><button type="button" class="rst" data-k="fs" aria-label="Part du modèle rapide par défaut" title="Valeur par défaut">↺</button></span></div>
+            <input id="fs" type="range" min="0" max="99.5" step="0.5" aria-label="Part des tokens servis par le modèle rapide">
+          </div>
+          <div class="ctl plan-only">
+            <div class="top"><p class="lbl">Délai entre deux modèles</p><span class="vw"><span class="v" id="genv"></span><button type="button" class="rst" data-k="gen" aria-label="Rythme des générations par défaut" title="Valeur par défaut">↺</button></span></div>
+            <input id="gen" type="range" min="0" max="5" step="1" aria-label="Temps entre deux générations de modèles">
+          </div>
+          <div class="ctl">
+            <div class="top"><p class="lbl">Durée de vie des puces</p><span class="vw"><span class="v" id="lifev"></span><button type="button" class="rst" data-k="life" aria-label="Durée de vie par défaut" title="Valeur par défaut">↺</button></span></div>
+            <input id="life" type="range" min="3" max="10" step="1" aria-label="Durée de vie des puces en années">
+          </div>
+        </div>
+        <div class="chip-row plan-only pre-row"><span class="ck">Usage type</span><span class="cg" id="presets"><button type="button" data-v="10">10 M</button><button type="button" data-v="100">100 M, quasi AGI</button><button type="button" data-v="430">430 M, agents</button></span></div>
+        <div class="chips">
+          <div class="chip-row plan-only" data-k="chip"><span class="ck">Puces</span><span class="cg"><button type="button" data-v="nv">Nvidia Blackwell</button><button type="button" data-v="hw">Huawei Ascend</button></span></div>
+          <div class="chip-row plan-only" data-k="ekimi"><span class="ck">Grand modèle, Wh par M tokens</span><span class="cg"><button type="button" data-v="17">17</button><button type="button" data-v="50">50</button><button type="button" data-v="75">75</button></span></div>
+          <div class="chip-row plan-only" data-k="fill"><span class="ck">GPU la nuit</span><span class="cg"><button type="button" data-v="0">Au repos</button><button type="button" data-v="1">Entraînent</button></span></div>
+          <p class="chip-help plan-only">La nuit, la demande tombe au tiers du pic de l'après-midi et une partie des GPU dort. Avec « Entraînent », ils servent à entraîner les modèles, ce qui évite d'acheter des GPU dédiés.</p>
+          <div class="chip-row" data-k="co2m"><span class="ck">CO2 de l'électricité</span><span class="cg"><button type="button" data-v="moy">Mix moyen</button><button type="button" data-v="marg">Marginal</button></span></div>
+        </div>
+        <p class="chip-note" id="chipNote"></p>
+      </div>
+    </section>
+
+    <section class="tab" data-tab="carte" role="tabpanel" hidden>
+    <div class="sect not-real">
+      <p class="lbl">Couches de la carte</p>
+      <div class="layers">
+        <label class="plan-only"><input type="checkbox" id="L-flash" checked><span class="sw" style="background:var(--flash)"></span>Modèle rapide (un nœud par département)</label>
+        <label class="plan-only"><input type="checkbox" id="L-kimi" checked><span class="sw" style="background:var(--kimi)"></span>Requêtes vers le grand modèle du bassin</label>
+        <label class="plan-only"><input type="checkbox" id="L-train" checked><span class="sw sq" style="background:var(--train)"></span>Entraînement entre bassins excédentaires</label>
+        <label><input type="checkbox" id="L-nuke" checked><span class="sw tri"></span>Centrales nucléaires</label>
+        <label><input type="checkbox" id="L-villes" checked><span class="sw" style="background:var(--ink2)"></span>Villes de 20 000 habitants et plus</label>
+      </div>
+    </div>
+
+    <div class="sect now-only">
+      <p class="lbl">Légende des projets</p>
+      <div class="keys">
+        <div class="keys-grid">
+          <div><span class="sw" style="background:var(--cap-etr)"></span>Capital étranger</div>
+          <div><span class="sw" style="background:var(--cap-mixte)"></span>Capital mixte (français et étranger)</div>
+          <div><span class="sw" style="background:var(--cap-fr)"></span>Capital français</div>
+          <div><span class="sw" style="background:var(--cap-inconnu)"></span>Porteur non identifié</div>
+        </div>
+        <p class="sub">Disque plein pour les sites en service ou en chantier. Disque pâle pour les projets annoncés, en concertation ou en instruction. Cercle vide pour les sites potentiels, pointillés pour les projets bloqués ou abandonnés. La taille suit la puissance publiée.</p>
+        <p class="sub">Les points qui voyagent montrent les sites tournés vers le marché international ou un cloud mondial. Les ondes signalent les sites dédiés à des services français. Les hébergeurs dont les clients ne sont pas publiés restent fixes, comme les sites sans puissance publiée. Chaque point ou onde vaut une puissance fixe, indiquée en bas de la carte, à 70 % de charge constante.</p>
+      </div>
+    </div>
+
+      <div class="sect">
+        <p class="lbl">Taille des cercles</p>
+        <div class="sizekey" id="sizekey"></div>
+        <p class="sub" style="margin:6px 0 0;font-size:12px;color:var(--ink2)">La surface d'un cercle est proportionnelle à sa puissance en mégawatts, à la même échelle sur les deux cartes. Les nœuds du plan sont placés dans la plus grande ville de chaque département.</p>
+      </div>
+    </section>
+
+    <section class="tab" data-tab="methode" role="tabpanel" hidden>
+    <div class="folds">
+      <details class="fold now-only">
+        <summary>Constats sur les projets recensés<span class="meta">5 points</span></summary>
+        <div class="fold-body">
+          <div class="why">
+            <p><strong>Concentration géographique.</strong> La moitié de la puissance publiée se trouve en Artois-Picardie, près de Dunkerque, Cambrai et Valenciennes, où passent des lignes 400 kV près de terrains industriels portuaires. SoftBank met aussi en avant la proximité de Londres, Bruxelles et Amsterdam. Le reste se concentre en Île-de-France, un bassin déficitaire en électricité.</p>
+            <p><strong>Départements sans projet.</strong> 65 départements ne comptent aucun projet actif. C'est le cas de 21 sur 24 en Loire-Bretagne et de 15 sur 18 en Adour-Garonne.</p>
+            <p><strong>Clients non publiés.</strong> Parmi les grands campus recensés, seul Mistral est annoncé comme client, pour une partie du site de Seine-et-Marne. Les hébergeurs ne publient pas la liste de leurs clients.</p>
+            <p><strong>Récupération de chaleur.</strong> Être près d'un réseau de chaleur ne veut pas dire qu'on peut tout lui livrer. Un site de 700 MW rejette environ 4 TWh de chaleur par an, alors que tous les réseaux de chaleur français réunis en livrent environ 30 TWh.</p>
+            <p><strong>Différence entre les deux cartes.</strong> La carte « Avec un plan » part du même parc électrique et des mêmes données sur l'eau, mais calibre et répartit les sites selon la demande locale et les limites de chaque bassin.</p>
+          </div>
+        </div>
+      </details>
+
+      <details class="fold plan-only">
+        <summary>Un site type du plan<span class="meta">7 critères</span></summary>
+        <div class="fold-body">
+          <div class="why">
+            <p>Ici, chaque site est pensé comme un équipement urbain courant, comme une chaufferie ou une station d'épuration. La distance aux habitants pèse peu sur le bilan carbone, car les trajets du personnel représentent ~0,5 % d'un site de 50 MW. Un site accessible à vélo est un site en ville, visible de ses voisins et raccordable à un réseau de chaleur. C'est un choix d'urbanisme plus qu'un gain carbone.</p>
+            <ul class="checks">
+              <li><strong>Chaleur.</strong> Site placé près d'un réseau de chaleur, avec refroidissement liquide donnant de l'eau à 40-60 °C.</li>
+              <li><strong>Voisinage.</strong> En friche ou en zone d'activités, à 200-500 m des premières habitations, accessible à vélo et en transports.</li>
+              <li><strong>Bruit.</strong> Ventilateurs lents et écrans acoustiques côté habitations, sorties d'air tournées vers la zone d'activités. Le bruit baisse d'environ 6 dB chaque fois qu'on double la distance.</li>
+              <li><strong>Air.</strong> Batteries lithium-fer-phosphate à la place des groupes électrogènes au fioul, soit environ <span data-dyn="batt">0,9 GWh</span> avec les réglages affichés.</li>
+              <li><strong>Eau.</strong> Refroidissement à sec ou en circuit fermé, sans tours évaporatives.</li>
+              <li><strong>Lumière.</strong> Éclairage de sécurité dirigé vers le sol et déclenché par détection de présence.</li>
+              <li><strong>Électricité.</strong> Branché sur le réseau 63-90 kV existant, sans construire de ligne 400 kV.</li>
+            </ul>
+          </div>
+        </div>
+      </details>
+
+      <details class="fold plan-only">
+        <summary>Règles de répartition du plan<span class="meta">5 règles</span></summary>
+        <div class="fold-body">
+          <div class="why">
+            <p><strong>Un nœud par département pour le modèle rapide.</strong> Avec ces réglages, il ajoute au plus <span data-dyn="flashmax">~1 %</span> à la consommation électrique 2024 d'un département. Le réseau 63-90 kV existant suffit et la chaleur reste utilisable sur place.</p>
+            <p><strong>Un pôle par bassin pour le grand modèle.</strong> Un modèle de 2 800 milliards de paramètres occupe une baie entière de GPU par copie, ce qui répond au besoin de plusieurs départements. Cette couche concentre la majeure partie de la hausse de puissance. Placée dans un seul département, elle ajouterait <span data-dyn="poles">de 4 à 22 %</span> à sa consommation avec ces réglages, d'où un plafond de 100 MW par site, répartis dans le bassin.</p>
+            <p><strong>Le bassin hydrographique comme échelle.</strong> L'eau est déjà gérée à cette échelle par les agences de l'eau et leurs schémas directeurs, et les centrales électriques bordent ces fleuves. Les limites en eau et en électricité se règlent ainsi au même niveau.</p>
+            <p><strong>Choix des pôles, l'eau d'abord.</strong> Dans chaque bassin, on écarte les départements plus souvent en restriction d'eau que la médiane. Parmi les autres, on retient celui qui cumule le plus de postes 225-400 kV et de kilomètres de réseaux de chaleur. Cela donne Lille, Rennes, Lyon, Bordeaux, la Moselle et l'Essonne. La Gironde passe le filtre parce que tout son bassin est sec. Paris et la petite couronne sont écartés, car RTE y compte déjà 6,5 GW de demandes de raccordement de data centers.</p>
+            <p><strong>L'entraînement dans les bassins excédentaires.</strong> Le solde électrique d'un bassin est sa production bas carbone (nucléaire, hydraulique, éolien, solaire et bioénergies, chaque centrale rattachée à son fleuve) moins sa consommation. Cinq bassins sont en excédent, et l'entraînement va dans les quatre moins touchés par la sécheresse. La Seine-Normandie reste déficitaire à cause de la consommation francilienne. Comme l'entraînement peut être mis en pause, on peut réduire sa puissance lors des canicules et des restrictions d'eau qui limitent les centrales sur fleuve.</p>
+          </div>
+        </div>
+      </details>
+
+      <details class="fold">
+        <summary>Sources et hypothèses de calcul<span class="meta">Données &amp; méthode</span></summary>
+        <div class="fold-body">
+          <div class="foot" id="foot">
+            <p class="now-only">Sources des projets. La liste, l'origine du capital et l'usage viennent de la presse, des annonces des porteurs et du recensement The Heron Collective / Catapulte pour Challenges (juin 2026). Seuls 11 projets actifs publient une puissance, souvent à terme, et toutes les capacités annoncées ne verront pas le jour. La consommation suppose une charge moyenne de 70 %. La distance au réseau de chaleur le plus proche utilise les tracés de France Chaleur Urbaine.</p>
+            <p>Sources. INSEE, recensement 2023, actifs 15-64 ans par département (API Melodi) ; Agence ORE via ODRÉ, consommation d'électricité 2024 ; ODRÉ, registre des installations de production au 31/12/2024 ; RTE, sites électriques au 16/06/2026 ; VigiEau, restrictions quotidiennes 2017-2025 ; France Chaleur Urbaine, réseaux de chaleur (API publique, novembre 2026) ; Sandre, bassins DCE ; Etalab, populations légales.</p>
+            <p>Hypothèses de calcul. L'énergie par million de tokens vient d'InferenceX (SemiAnalysis, nov. 2026), soit 0,54 Wh par million de tokens pour un modèle de type DeepSeek V4 Flash. Pour le grand modèle, on retient 50 Wh par défaut (Kimi K3 sur GB300 NVL72 à 107 tokens/s par utilisateur), 75 Wh à 212 tokens/s, et 17 Wh pour l'hypothèse de départ, dont la source n'a pas été retrouvée. Le scénario Huawei multiplie toute l'énergie par 2,3 (CloudMatrix 384 face à GB200 NVL72, soit 1,87 contre 0,81 W par TFLOP BF16, SemiAnalysis avril 2025). La production éolienne et solaire 2024 de RTE (46,8 et 24,8 TWh) est répartie selon la puissance installée par département (registre ODRÉ), car ce registre ne donne pas la production de chaque site. Les centrales fossiles sont exclues du solde électrique. La pointe vaut 2,06 × la moyenne annuelle (l'heure la plus chargée de l'année, week-ends et saisons compris). L'horloge montre une journée de semaine type, où l'écart entre pointe et moyenne est plus faible. La consommation à vide hors pointe n'est pas comptée. Avec l'option « Entraînent » la nuit, l'entraînement tourne d'abord sur les GPU d'inférence libres hors pointe, ce qui réduit le nombre de GPU dédiés sans changer l'énergie. Une génération de modèle au niveau des meilleurs compte tout son cycle (pré-entraînement, apprentissage par renforcement et expériences) et coûte environ 2,5 TWh, fourchette 2 à 3,5. Le calcul part d'OpenAI. L'entreprise avait 1,9 GW fin 2025 et vise 5 à 6 GW fin 2026 selon des prévisions extérieures, soit 3 à 4 GW en moyenne sur 2026. La R&D en prend 50 à 60 % (SemiAnalysis pour OpenAI et Anthropic, 4e trimestre 2026 estimé, corrigé de l'inférence servie chez Azure ou Bedrock). Sur 7 générations par an, cela donne 2 à 3,5 TWh chacune. Le rythme actuel est d'environ une sortie majeure toutes les 6 semaines (Anthropic et OpenAI en 2026). Fin 2026, le pré-entraînement ne pèse plus qu'environ 7 % du calcul de ces labos, contre 53 à 55 % pour l'apprentissage par renforcement. C'est donc surtout le rythme des sorties qui coûte, chaque sortie ayant son propre post-entraînement et ses expériences. Le gain d'un rythme annuel est un maximum, car une partie des expériences ne baisse pas avec le rythme. Le modèle prend aussi jusqu'à un an de retard sur les labos qui continuent la course. Pour le CO2e, le calcul prend 30,2 gCO2e/kWh pour le mix moyen, soit la production française 2024 en cycle de vie (RTE, bilan électrique 2024, contre 21,7 g en émissions directes), et 350 g en ordre de grandeur pour l'électricité marginale. Il compte 1,8 L d'eau évaporée par kWh aux centrales. Côté matériel, on retient 0,7 million de GPU par GW et 280 kg de CO2e de fabrication par GPU, amortis sur la durée de vie choisie (6 ans par défaut, la durée d'amortissement comptable des grands clouds). Ce chiffre vient de la fiche NVIDIA de la carte HGX B200, 2 274 kg pour 8 GPU, carte seule. Ne sont comptés ni les processeurs, la mémoire, le stockage et le réseau des serveurs, ni la construction des bâtiments et du refroidissement. Le total est donc un plancher. Pour la chaleur, 70 % de l'électricité est récupérée et 50 % utilisée en saison de chauffe, sur une base de 10 MWh par logement et par an, avec des pompes à chaleur pour monter l'eau de 40-60 °C à la température des réseaux. Le budget de 2 t de CO2e par habitant et par an est l'ordre de grandeur retenu pour 2050 (neutralité carbone, accord de Paris), contre 8,2 t par Français en 2024 (SDES). Les flux animés sont à l'échelle. Chaque point ou onde vaut la puissance affichée en bas de la carte, avec la demande d'une journée type dans le plan et 70 % de charge constante pour les projets. L'ensemble donne des ordres de grandeur et ne vaut pas plan d'implantation.</p>
+          </div>
+        </div>
+      </details>
+    </div>
+    </section>
+  </aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.js"></script>
+<script>
+const NAMES={AP:"Artois-Picardie",RM:"Rhin-Meuse",SN:"Seine-Normandie",LB:"Loire-Bretagne",AG:"Adour-Garonne",RMC:"Rhône-Méditerranée-Corse"};
+const ORDER=["SN","RMC","LB","AG","AP","RM"];
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const fmt=(n,d=0)=>(+n).toLocaleString("fr-FR",{maximumFractionDigits:d,minimumFractionDigits:d});
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const GEN=[[3,"3 semaines"],[6,"6 semaines, rythme des labos"],[13,"3 mois"],[26,"6 mois"],[52.14,"1 an"],[104.3,"2 ans"]], E_GEN_TWH=2.5, RACE_W=6;
+const DEF={tok:430, fs:95, gen:4, life:6, chip:"nv", ekimi:50, fill:"0", co2m:"moy"};
+const CHIP={nv:1, hw:2.3}, CO2_MARG=350, KMEAN=0.68125, LF_PRIV=0.7, UNITS=[10,20,50,100,200,500,1000,2000,5000];
+const state={gen:4, life:6, chip:"nv", ekimi:50, fill:"0", co2m:"moy", mode:"plan", tab:"chiffres", tok:430, fs:95, hour:15, playing:false, runLeft:0, bg:"bassin", L:{villes:true,flash:true,kimi:true,train:true,nuke:true}};
+let POP=1, G, P, PROJ=[], depts=[], basins={}, proj, path, W=0, H=0, R=null;
+
+function load(h){ const k=[.36,.32,.3,.3,.32,.38,.5,.68,.86,.97,1,.98,.9,.94,.99,1,.97,.9,.82,.74,.66,.58,.48,.4,.36];
+  const i=Math.floor(h)%24, f=h-Math.floor(h); return k[i]*(1-f)+k[i+1]*f; }
+
+function calc(){
+  const cf=CHIP[state.chip], eF=P.E_FLASH*cf, eK=state.ekimi*cf;
+  P.TRAIN_MW=E_GEN_TWH*cf*(52.14/GEN[state.gen][0])*1000/8.76; P.GPU_LIFE=state.life;
+  const fs=state.fs/100, mix=fs*eF+(1-fs)*eK, tot=depts.reduce((a,d)=>a+d.actifs,0);
+  const twhInf=tot*state.tok*365*mix/1e12, peakInf=twhInf/8.76*P.PEAK*1000, avgInf=peakInf/P.PEAK;
+  const flashMW=peakInf*fs*eF/mix, kimiMW=peakInf-flashMW, nTrain=ORDER.filter(b=>basins[b].entrainement).length;
+  // creux remplis : l'entraînement tourne d'abord sur les GPU d'inférence inoccupés hors pointe
+  const idle=peakInf-avgInf, trainExtra=state.fill==="1"?Math.max(0,P.TRAIN_MW-idle):P.TRAIN_MW;
+  depts.forEach(d=>{d.mw=flashMW*d.actifs/tot; d.part=(d.mw/P.PEAK)/(d.elec_twh/8.76*1000);});
+  ORDER.forEach(b=>{const B=basins[b]; B.kimi=kimiMW*B.actifs/tot; B.train=B.entrainement?P.TRAIN_MW/nTrain:0; B.trainPk=B.entrainement?trainExtra/nTrain:0;
+    B.flash=depts.filter(d=>d.bassin===b).reduce((a,d)=>a+d.mw,0); B.mw=B.kimi+B.trainPk; B.sitesN=Math.max(1,Math.ceil(B.mw/100));
+    B.ia=(B.flash+B.kimi)/P.PEAK*8.76/1000+B.train*8.76/1000;});
+  const twh=twhInf+P.TRAIN_MW*8.76/1000, peakTot=peakInf+trainExtra, gpu=peakTot/1000*P.GPU_PER_GW, g=co2g();
+  const poles=ORDER.map(b=>{const B=basins[b], d=depts.find(x=>x.code===B.pole); return ((d.mw+B.kimi)/P.PEAK+B.trainPk)/(d.elec_twh/8.76*1000);});
+  return {logements:twh*1e6*P.HEAT_RECUP*P.HEAT_USE/P.MWH_LOGEMENT,twh,peakInf,peakTot,avgInf,trainExtra,flashMW,kimiMW,gpu,util:(avgInf+P.TRAIN_MW)/peakTot,
+    co2:twh*g/1000+gpu*P.FAB_T_PER_GPU/P.GPU_LIFE/1e6,eau:twh*P.WATER_L_KWH,kimiE:(1-fs)*eK/mix, maxPart:Math.max(...depts.map(d=>d.part)), polePart:Math.max(...poles), poleMin:Math.min(...poles)};
+}
+const co2g=()=>state.co2m==="marg"?CO2_MARG:P.CO2_G_KWH;
+// une unité de flux commune aux deux cartes, choisie pour garder au plus ~300 points en vol
+function fluxUnit(r){ const planMW=(r.peakInf/P.PEAK)*1.47+P.TRAIN_MW, nowMW=PROJ.filter(p=>ACTIVE(p)&&p.mw).reduce((a,p)=>a+p.mw,0)*LF_PRIV;
+  const need=Math.max(planMW,nowMW)/300; return UNITS.find(u=>u>=need)||UNITS[UNITS.length-1]; }
+const kpiHTML=k=>`<div class="kpi"><b>${k[0]}</b><span>${k[1]}</span>${k[2]!=null?`<i class="mbar" aria-hidden="true"><i style="width:${Math.max(.6,Math.min(100,k[2]*100))}%"></i></i>`+(k[3]?`<small class="mref">${k[3]}</small>`:""):""}</div>`;
+const NUC_GW=63; // parc nucléaire français en 2026, Flamanville 3 compris
+function panelNow(r){
+  const act=PROJ.filter(ACTIVE), mw=act.filter(p=>p.mw), T=mw.reduce((a,p)=>a+p.mw,0), LF_=0.7;
+  const co2=T*LF_*8.76/1000*co2g()/1000+T/1000*P.GPU_PER_GW*P.FAB_T_PER_GPU/P.GPU_LIFE/1e6;
+  const share=f=>mw.filter(f).reduce((a,p)=>a+p.mw,0)/T*100, LF=0.7, twh=T*LF*8.76/1000, plan=r.peakTot;
+  const ndep=new Set(act.map(p=>p.dep)).size;
+  document.getElementById("kpisNow").innerHTML=[
+    [fmt(T/1000,1)+" GW","puissance publiée sur "+mw.length+" projets actifs ("+(act.length-mw.length)+" sans chiffre)"],
+    [fmt(T/plan,1)+" ×","la puissance du réseau public ("+fmt(plan/1000,2)+" GW à "+fmt(state.tok)+" M tokens/jour)"],
+    [fmt(share(p=>p.capital==="etr"||p.capital==="mixte"))+" %","de la puissance chiffrée à capital étranger ou mixte",share(p=>p.capital==="etr"||p.capital==="mixte")/100],
+    [fmt(share(p=>p.usage==="marche"||p.usage==="cloud"))+" %","de la puissance pour le marché international ou un cloud mondial",share(p=>p.usage==="marche"||p.usage==="cloud")/100],
+    [ndep+" / 96","départements avec au moins un projet actif",ndep/96],
+    ["≈ 300 ha","de terres agricoles déclarées à la PAC sous 3 des 4 grands projets localisés (Fouju, Ozans, Le Bosquel), voir Taille réelle"],
+    [fmt(share(p=>p.ville_km>10))+" %","de la puissance à plus de 10 km d'une ville de 20 000 habitants (position à la commune près)",share(p=>p.ville_km>10)/100],
+    [fmt(twh,0)+" TWh","consommation annuelle à 70 % de charge",twh/P.ELEC_FR_TWH,fmt(twh/P.ELEC_FR_TWH*100,1)+" % de la consommation française"],
+    [fmt(co2*1e9/POP,0)+" kg","de CO2e par habitant et par an (électricité et puces seulement), "+fmt(co2,2)+" Mt au total",co2*1e9/POP/2000,"sur un budget de 2 t par habitant"],
+    [fmt(co2/r.co2,1)+" ×","les émissions de CO2e par an du réseau public"],
+    [fmt(Math.round(T/1000*P.GPU_PER_GW/1e4)*1e4),"GPU environ ("+fmt(T/1000*P.GPU_PER_GW/r.gpu,1)+" × le plan)"],
+    [fmt(twh*P.WATER_L_KWH,0)+" Mm³","millions de m³ d'eau évaporée par an aux centrales, hors refroidissement sur site"],
+    [fmt(Math.round(twh*1e6*P.HEAT_RECUP*P.HEAT_USE/P.MWH_LOGEMENT/1e4)*1e4),"logements chauffables si la chaleur était récupérée comme dans le plan"],
+    [fmt(share(p=>{const d=depts.find(x=>x.code===p.dep); return d.secheresse_part>basins[p.bassin].secheresse_mediane;}))+" %","de la puissance chiffrée dans un département plus sec que la médiane de son bassin"]
+  ].map(kpiHTML).join("");
+  const by=ORDER.map(b=>{const ps=act.filter(p=>p.bassin===b), m=ps.reduce((a,p)=>a+(p.mw||0),0); return {b, n:ps.length, m, twh:m*LF*8.76/1000, solde:basins[b].solde_twh};});
+  const top=by.filter(x=>x.solde>0).sort((a,b)=>b.twh/b.solde-a.twh/a.solde)[0], sn=by.find(x=>x.b==="SN");
+  document.getElementById("insightNow").textContent=`En ${NAMES[top.b]}, les projets chiffrés consommeraient ${fmt(top.twh)} TWh par an, soit ${fmt(top.twh/top.solde,1)} fois l'excédent électrique du bassin. En Seine-Normandie, déjà en déficit, ils ajouteraient ${fmt(sn.twh)} TWh.`;
+  document.getElementById("hubsNow").innerHTML=`<tr><th>Bassin</th><th>Projets<br>actifs</th><th>Puissance<br>publiée</th><th>Conso.<br>estimée</th><th>Solde<br>élec.</th></tr>`+
+    by.map(x=>`<tr><td>${NAMES[x.b]}</td><td>${x.n}</td><td>${x.m?fmt(x.m)+" MW":"–"}</td><td>${x.m?fmt(x.twh,1)+" TWh":"–"}</td><td class="${x.solde<0?'neg':''}">${x.solde>0?'+':''}${fmt(x.solde,1)} TWh</td></tr>`).join("");
+}
+function panel(r){
+  panelNow(r);
+  document.getElementById("kpis").innerHTML=[
+    [fmt(r.twh,r.twh<10?1:0)+" TWh","consommation annuelle",r.twh/P.ELEC_FR_TWH,fmt(r.twh/P.ELEC_FR_TWH*100,1)+" % de la consommation française"],
+    [fmt(r.peakTot/1000,2)+" GW","puissance en pointe, entraînement inclus",r.peakTot/1000/NUC_GW,fmt(r.peakTot/1000/NUC_GW*100)+" % du parc nucléaire (63 GW)"],
+    [fmt(P.TRAIN_MW*8.76/1000,1)+" TWh","par an pour fabriquer les modèles (pré-entraînement, RL et expériences)"+(GEN[state.gen][0]>RACE_W?", "+fmt(GEN[state.gen][0]/RACE_W,1)+" fois moins qu'au rythme des labos (une génération toutes les 6 semaines)":GEN[state.gen][0]<RACE_W?", plus que le rythme actuel des labos":", le rythme actuel des labos"),Math.min(1,RACE_W/GEN[state.gen][0]),"part du rythme des labos"],
+    [fmt(Math.round(r.gpu/1e4)*1e4),"GPU sur tout le réseau, "+fmt(Math.round(r.gpu/state.life/1e3)*1e3)+" à renouveler par an"],
+    [fmt(r.util*100)+" %","utilisation moyenne des GPU"+(state.fill==="1"?", occupés la nuit pour entraîner":", au repos la nuit"),r.util],
+    [fmt(r.co2*1e9/POP,1)+" kg","de CO2e par habitant et par an (électricité et puces seulement), "+fmt(r.co2,2)+" Mt au total",r.co2*1e9/POP/2000,"sur un budget de 2 t par habitant"],
+    [fmt(r.eau,0)+" Mm³","millions de m³ d'eau évaporée par an aux centrales"],
+    [fmt(Math.round(r.logements/1e4)*1e4),"logements chauffables avec la chaleur récupérée"],
+    [fmt(r.maxPart*100,1)+" %","hausse maximale dans un département sans pôle"],
+    [fmt(r.polePart*100,0)+" %","hausse maximale si un pôle restait dans un seul département"],
+    ["96 / 96","départements avec un nœud, placé dans leur plus grande ville",1]
+  ].map(kpiHTML).join("");
+  const a=r.flashMW, b=r.kimiMW, c=r.trainExtra, t=a+b+c||1;
+  document.getElementById("split").innerHTML=`<span style="width:${a/t*100}%;background:var(--flash)"></span><span style="width:${b/t*100}%;background:var(--kimi)"></span><span style="width:${c/t*100}%;background:var(--train)"></span>`;
+  document.getElementById("splitleg").innerHTML=`<span>Rapide ${fmt(a/t*100)} %</span><span>Grand modèle ${fmt(b/t*100)} %</span><span>Entraînement ${fmt(c/t*100)} %${state.fill==="1"&&c<P.TRAIN_MW?" (le reste la nuit)":""}</span>`;
+  document.getElementById("insight").textContent = state.fs>=50
+    ? `Le grand modèle traite ${fmt(100-state.fs,1)} % des tokens mais consomme ${fmt(r.kimiE*100)} % de l'énergie des requêtes. C'est lui qui fixe la puissance totale du réseau.`
+    : `Avec moins de la moitié des tokens sur le modèle rapide, le grand modèle consomme ${fmt(r.kimiE*100)} % de l'énergie des requêtes.`;
+  document.getElementById("hubs").innerHTML=`<tr><th>Bassin et pôle</th><th>Grand<br>modèle</th><th>Entraî&shy;nement</th><th>Rapide<br>(dép.)</th><th>Solde<br>élec.</th><th>Restrictions<br>d'eau</th></tr>`+
+    ORDER.map(b=>{const B=basins[b];return `<tr><td>${NAMES[b]}<small>Pôle de ${B.poleNom}${B.sitesN>1?", "+B.sitesN+" sites":""}</small></td><td>${fmt(B.kimi)} MW</td><td>${B.train?fmt(B.trainPk)+" MW":"–"}</td><td>${fmt(B.flash)} MW</td><td class="${B.solde_twh<0?'neg':''}">${B.solde_twh>0?'+':''}${fmt(B.solde_twh,1)} TWh</td><td>${fmt(B.secheresse_part*100)} %</td></tr>`}).join("");
+  document.getElementById("usev").textContent=fmt(state.tok,state.tok<10?1:0)+" M/j";
+  document.getElementById("fsv").textContent=fmt(state.fs,1)+" %";
+  document.querySelectorAll(".rst").forEach(b=>b.disabled=state[b.dataset.k]===DEF[b.dataset.k]);
+  document.getElementById("genv").textContent=GEN[state.gen][1];
+  document.getElementById("lifev").textContent=state.life+" ans";
+  document.querySelectorAll(".chip-row[data-k]").forEach(row=>row.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(state[row.dataset.k])===x.dataset.v)));
+  document.getElementById("rstAll").disabled=Object.keys(DEF).every(k=>String(state[k])===String(DEF[k]));
+  const notes=[];
+  if(state.chip==="hw") notes.push("Les puces Huawei Ascend consomment 2,3 fois plus d'énergie par opération que Nvidia (CloudMatrix 384 contre GB200 NVL72, SemiAnalysis 2025).");
+  if(state.co2m==="marg") notes.push("En électricité marginale, la demande en plus réduit les exportations qui remplaçaient du gaz et du charbon chez nos voisins, soit environ 350 g de CO2 par kWh.");
+  if(state.ekimi===17) notes.push("Le réglage 17 Wh est l'hypothèse de départ, sans source retrouvée. Les réglages 50 et 75 Wh correspondent à Kimi K3 sur GB300 à 107 et 212 tokens/s par utilisateur (InferenceX).");
+  document.getElementById("chipNote").textContent=notes.join(" ");
+  const nowT=PROJ.filter(p=>ACTIVE(p)&&p.mw).reduce((a,p)=>a+p.mw,0), nowTwh=nowT*LF_PRIV*8.76/1000, nowCo2=nowTwh*co2g()/1000+nowT/1000*P.GPU_PER_GW*P.FAB_T_PER_GPU/P.GPU_LIFE/1e6;
+  document.getElementById("mini").innerHTML=(NOW()?[[fmt(nowT/1000,1)+" GW","projets chiffrés"],[fmt(nowTwh,0)+" TWh","par an"],[fmt(nowCo2*1e9/POP,0)+" kg","CO2e par habitant"]]
+    :[[fmt(r.twh,r.twh<10?1:0)+" TWh","par an"],[fmt(r.peakTot/1000,2)+" GW","en pointe"],[fmt(r.co2*1e9/POP,1)+" kg","CO2e par habitant"]]).map(m=>`<div><b>${m[0]}</b><span>${m[1]}</span></div>`).join("");
+  document.querySelectorAll("[data-dyn=batt]").forEach(e=>e.textContent=fmt(r.peakTot/1000*0.25,2).replace(/0$/,"")+" GWh pour tenir 15 minutes sur la pointe de "+fmt(r.peakTot/1000,2)+" GW");
+  document.querySelectorAll("[data-dyn=poles]").forEach(e=>e.textContent="de "+fmt(r.poleMin*100)+" à "+fmt(r.polePart*100)+" %");
+  document.querySelectorAll("[data-dyn=flashmax]").forEach(e=>e.textContent="~"+fmt(r.maxPart*100,1)+" %");
+  R.unit=fluxUnit(r); scaleLegend();
+  document.querySelectorAll("#presets button").forEach(b=>b.setAttribute("aria-pressed",Math.abs(+b.dataset.v-state.tok)/state.tok<0.03));
+}
+
+const svg=d3.select("#map"), gZ=svg.append("g"), gB=gZ.append("g"), gD=gZ.append("g"), gH=gZ.append("g"), gBorder=gZ.append("g"), gLinks=gZ.append("g"), gN=gZ.append("g"), gV=gZ.append("g"), gVL=gZ.append("g"), gP=gZ.append("g"), gPL=gZ.append("g"), gNodes=gZ.append("g"), gHubs=gZ.append("g"), gLab=gZ.append("g");
+let Z=d3.zoomIdentity;
+const NOW=()=>state.mode==="now", REAL=()=>state.mode==="real";
+const ACTIVE=p=>p.statut!=="bloque"&&p.statut!=="abandonne";
+let K=0.9; // rayon = K × √MW, même K pour nœuds, pôles et projets des deux cartes
+function setK(){ const m=Math.max(...depts.map(d=>d.mw||0),...ORDER.map(b=>basins[b].mw||0),...PROJ.filter(ACTIVE).map(p=>p.mw||0),1);
+  K=Math.min(0.95,(W<560?20:36)/Math.sqrt(m)); }
+const rP=p=>p.mw?Math.max(2.5,K*Math.sqrt(p.mw)):2.6;
+const CAPN={fr:"français",etr:"étranger",mixte:"mixte",inconnu:"non identifié"};
+const USEN={public:"recherche publique",fr:"services d'une entreprise française",cloud:"cloud étranger, clients mondiaux",marche:"campus pour le marché international, clients non publiés",colo:"hébergeur, clients non publiés",inconnu:"non identifié"};
+const STN={service:"en service",chantier:"en chantier",instruction:"en instruction",annonce:"annoncé",concertation:"en concertation",potentiel:"site potentiel",bloque:"bloqué",abandonne:"abandonné"};
+const EXITS={marche:[[4.9,52.4],[-0.1,51.5],[4.35,50.85]],cloud:[[-9,47.5],[-0.1,51.5]]};
+// Fond de carte : Plan IGN vectoriel (Géoplateforme) et champs déclarés à la PAC 2025 (RPG, IGN), rendus en WebGL par MapLibre.
+// La carte d3 garde la main sur le zoom ; MapLibre suit la même caméra.
+let bmap=null;
+function syncMap(){ if(!bmap||!proj) return; const c=proj.invert(Z.invert([W/2,H/2])), z=Math.log2(Z.k*proj.scale()*2*Math.PI/512);
+  bmap.jumpTo({center:c,zoom:z}); }
+function initMap(){
+  if(bmap||!window.maplibregl) return;
+  fetch("https://data.geopf.fr/annexes/ressources/vectorTiles/styles/PLAN.IGN/attenue.json").then(r=>r.json()).then(st=>{
+    st.sources.rpg={type:"raster",tileSize:256,maxzoom:16,attribution:"RPG 2025 © IGN",
+      tiles:["https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=LANDUSE.AGRICULTURE2025&STYLE=normal&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=image/png"]};
+    st.sources.plan_ign.attribution="Plan IGN © IGN";
+    const i=st.layers.findIndex(l=>l["source-layer"]==="bati_surf"||l["source-layer"]==="bati_zai"||String(l["source-layer"]||"").startsWith("routier"));
+    st.layers.splice(i<0?st.layers.length:i,0,{id:"rpg",type:"raster",source:"rpg",paint:{"raster-opacity":.72,"raster-saturation":-.45,"raster-fade-duration":0}});
+    st.layers.forEach(l=>{ if(String(l["source-layer"]||"").startsWith("toponyme")) l.minzoom=Math.max(l.minzoom||0,10); });
+    bmap=new maplibregl.Map({container:"basemap",style:st,interactive:false,attributionControl:{compact:true},fadeDuration:0,renderWorldCopies:false,maxZoom:19});
+    bmap.on("load",syncMap); syncMap();
+  }).catch(()=>{});
+}
+// Zoom fluide : pendant le geste, on déplace l'image déjà dessinée (transformation CSS, composée par la carte graphique) ;
+// on ne redessine les vecteurs qu'une fois le geste fini, ou quand l'agrandissement dépasse ×2.
+const stageSel=d3.select("#stage"), svgN=svg.node();
+let Zc=d3.zoomIdentity, cTimer=0, lastDeep=false;
+const OVERLAY=".zctl,.nav,.bar,.legend,.certain,.scale,.tip,.dload,.mscale,#tip,#mscale,button,select,input";
+function liveT(){ syncMap(); const s=Z.k/Zc.k, t=`translate(${Z.x-s*Zc.x}px,${Z.y-s*Zc.y}px) scale(${s})`; svgN.style.transform=t; document.getElementById("deep").style.transform=t; }
+function commitZ(){ clearTimeout(cTimer); cTimer=0; Zc=Z; syncMap(); svgN.style.transform=""; document.getElementById("deep").style.transform="";
+  gZ.attr("transform",Z); zsize(); scaleBar(); footLabels(); const dp=Z.k>=DEEPK; if(dp!==lastDeep){ lastDeep=dp; drawFoot(); } drawDeep(); }
+const zoom=d3.zoom().scaleExtent([1,6000]).filter(e=>(!e.touches||e.touches.length>1)&&!e.button&&!(e.target.closest&&e.target.closest(OVERLAY)))
+  .on("zoom",e=>{ Z=e.transform; const s=Z.k/Zc.k; if(s>2||s<.5) commitZ(); else { liveT(); clearTimeout(cTimer); cTimer=setTimeout(commitZ,e.sourceEvent?160:60); } })
+  .on("end",()=>{ clearTimeout(cTimer); cTimer=setTimeout(commitZ,90); });
+const zoomBusy=()=>Zc!==Z;
+stageSel.call(zoom).on("dblclick.zoom",null).on("dblclick",e=>{ if(e.target.closest&&e.target.closest(OVERLAY)) return; const [x,y]=d3.pointer(e,stageSel.node()); stageSel.transition().duration(350).call(zoom.scaleBy,2,[x,y]);});
+stageSel.style("touch-action","pan-x pan-y");
+document.getElementById("zreset").onclick=()=>stageSel.transition().duration(400).call(zoom.transform,d3.zoomIdentity);
+function zsize(){ const k=Z.k, dp=k>=DEEPK; [gNodes,gHubs,gLab,gP,gPL,gLinks].forEach(g=>g.attr("display",dp?"none":null));
+  gD.selectAll("path").attr("stroke-width",.7/k); gBorder.selectAll("path").attr("stroke-width",1.3/k);
+  gBorder.selectAll("text").attr("font-size",10/k).attr("stroke-width",3/k);
+  gH.selectAll("circle").attr("r",d=>Math.max(1.2,Math.sqrt(d[2])*0.55)/Math.sqrt(k));
+  gV.selectAll("circle").attr("r",v=>(1.2+Math.sqrt(v.pop/1e5)*1.6)/Math.sqrt(k)).attr("stroke-width",.6/k);
+  gVL.selectAll("text").attr("font-size",10.5/k).attr("stroke-width",3/k).attr("x",v=>proj([v.lon,v.lat])[0]+5/k).attr("y",v=>proj([v.lon,v.lat])[1]+3.5/k);
+  gLinks.selectAll("line").attr("stroke-width",1.3/k).attr("stroke-dasharray",`${3/k} ${4/k}`);
+  gN.selectAll("path").attr("transform",d=>`translate(${proj([d[1],d[2]])}) scale(${1/k})`);
+  gNodes.selectAll("circle").attr("r",d=>rD(d)/Math.sqrt(k)).attr("stroke-width",.9/k);
+  gP.selectAll("circle").attr("r",d=>rP(d)/Math.sqrt(k)).attr("stroke-width",1.6/k).attr("stroke-dasharray",d=>ACTIVE(d)?null:`${3/k} ${2/k}`);
+  // étiquettes des grands projets : écartées verticalement à l'écran pour ne pas se chevaucher
+  const L=gPL.selectAll("text").data().map(d=>({d,sx:Z.applyX(d.xy[0])+rP(d)*Math.sqrt(k)+4,sy:Z.applyY(d.xy[1])+4})).sort((a,b)=>a.sy-b.sy);
+  L.forEach((l,i)=>{ for(let j=0;j<i;j++){ const o=L[j]; if(Math.abs(l.sy-o.sy)<14&&Math.abs(l.sx-o.sx)<170) l.sy=o.sy+14; } l.d._sx=l.sx; l.d._sy=l.sy; });
+  gPL.selectAll("text").attr("font-size",11.5/k).attr("stroke-width",3/k).attr("x",d=>Z.invertX(d._sx)).attr("y",d=>Z.invertY(d._sy));
+  gHubs.selectAll("g").attr("transform",d=>`translate(${d.xy}) scale(${1/Math.sqrt(k)})`);
+  gLab.selectAll("text").attr("font-size",12.5/k).attr("stroke-width",3.5/k).attr("y",d=>d.xy[1]-((state.L.kimi?rH(d)*Math.sqrt(k):6)+8)/k);
+}
+const canvas=document.getElementById("fx"), ctx=canvas.getContext("2d");
+const rD=d=>Math.max(1.6,K*Math.sqrt(d.mw)), rH=B=>Math.max(3,K*Math.sqrt(B.mw));
+const dramp=["--d0","--d1","--d2","--d3","--d4"];
+function fillDept(f){ const p=f.properties;
+  if(state.bg==="sech"){ const v=p.secheresse_part; return css(dramp[v<.05?0:v<.15?1:v<.25?2:v<.35?3:4]); }
+  if(state.bg==="poste"){ const n=(p.postes["225"]||0)+(p.postes["400"]||0); return css(dramp[n<4?0:n<8?1:n<14?2:n<22?3:4]); }
+  if(state.bg==="chaleur"){ const k=p.rc_km||0; return css(["--h0","--h1","--h2","--h3","--h4"][k<10?0:k<40?1:k<100?2:k<250?3:4]); }
+  return "none"; }
+function legend(){
+  const el=document.getElementById("legend");
+  if(state.bg==="bassin"){ el.innerHTML=`<div>Les six bassins des agences de l'eau (Sandre). Chaque département suit le bassin qui couvre la plus grande part de son territoire.</div>`; return; }
+  if(state.bg==="chaleur"){ el.innerHTML=`<div>Longueur des réseaux de chaleur par département (France Chaleur Urbaine). Chaque point est un réseau, d'autant plus grand qu'il est long.</div><div class="ramp">${["--h0","--h1","--h2","--h3","--h4"].map(k=>`<span style="background:var(${k})"></span>`).join("")}</div><div class="ends"><span>< 10 km</span><span>≥ 250 km</span></div>`; return; }
+  const t=state.bg==="sech"?["Part des jours 2017-2025 avec au moins une zone en alerte renforcée ou en crise (VigiEau)","< 5 %","> 35 %"]:["Postes RTE 225 kV et 400 kV en service (juin 2026)","< 4","≥ 22"];
+  el.innerHTML=`<div>${t[0]}</div><div class="ramp">${dramp.map(k=>`<span style="background:var(${k})"></span>`).join("")}</div><div class="ends"><span>${t[1]}</span><span>${t[2]}</span></div>`;
+}
+function layout(){
+  const st=document.getElementById("stage"); W=st.clientWidth; H=st.clientHeight;
+  const dpr=window.devicePixelRatio||1; canvas.width=W*dpr; canvas.height=H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+  svg.attr("viewBox",`0 0 ${W} ${H}`);
+  proj=d3.geoMercator().fitExtent([[16,W<560?118:76],[W-16,H-16]],G.depts);
+  path=d3.geoPath(proj); if(typeof DEEP!=="undefined") DEEP.ver++; initMap(); if(bmap){ bmap.resize(); } zoom.extent([[0,0],[W,H]]).translateExtent([[0,0],[W,H]]);
+  depts.forEach(d=>{d.xy=proj(d.ville?[d.ville.lon,d.ville.lat]:d.centre)}); PROJ.forEach(p=>{p.xy=proj([p.lon,p.lat])}); ORDER.forEach(b=>{basins[b].xy=proj(basins[b].poleCentre)});
+  draw();
+}
+function draw(){
+  setK(); sizeKey();
+  gB.selectAll("path").data(G.bassins.features).join("path").attr("d",path).attr("fill",d=>css("--b-"+d.properties.id));
+  gD.selectAll("path").data(G.depts.features).join("path").attr("d",path).attr("fill",fillDept).attr("stroke",css("--land-edge")).attr("stroke-width",.7);
+  gH.selectAll("circle").data(state.bg==="chaleur"?G.chaleur:[]).join("circle").attr("cx",d=>proj([d[0],d[1]])[0]).attr("cy",d=>proj([d[0],d[1]])[1])
+    .attr("r",d=>Math.max(1.2,Math.sqrt(d[2])*0.55)).attr("fill",css("--heat")).attr("fill-opacity",.55).attr("stroke","none")
+    .on("mousemove",(e,d)=>tip(e,`<b>${d[4]}</b><div class="r"><span>Longueur du réseau</span><span>${fmt(d[2],1)} km</span></div><div class="r"><span>Part renouvelable et récup.</span><span>${d[3]==null?"n.d.":fmt(d[3])+" %"}</span></div>`)).on("mouseleave",hideTip);
+  gBorder.selectAll("path").data(G.bassins.features).join("path").attr("d",path).attr("fill","none").attr("stroke",css("--ink2")).attr("stroke-opacity",.55).attr("stroke-width",1.3);
+  const BL={AP:[2.6,50.15],RM:[6.7,48.25],SN:[3.4,49.1],LB:[-0.4,47.1],AG:[0.3,44.0],RMC:[5.6,44.45]};
+  gBorder.selectAll("text").data(W<560||NOW()?[]:ORDER).join("text").attr("x",b=>proj(BL[b])[0]).attr("y",b=>proj(BL[b])[1]).attr("text-anchor","middle")
+    .attr("font-family",css("--f-body")).attr("font-size",10).attr("font-weight",600).attr("letter-spacing",".08em").attr("fill",css("--ink2")).attr("opacity",.8)
+    .attr("paint-order","stroke").attr("stroke",css("--bg")).attr("stroke-width",3).text(b=>NAMES[b].toUpperCase());
+  const th=ORDER.filter(b=>basins[b].entrainement).map(b=>basins[b]), links=[];
+  for(let i=0;i<th.length;i++) for(let j=i+1;j<th.length;j++) links.push([th[i],th[j]]);
+  gLinks.selectAll("line").data(state.L.train&&PLAN()?links:[]).join("line").attr("x1",d=>d[0].xy[0]).attr("y1",d=>d[0].xy[1]).attr("x2",d=>d[1].xy[0]).attr("y2",d=>d[1].xy[1])
+    .attr("stroke",css("--train")).attr("stroke-width",1.3).attr("stroke-dasharray","3 4").attr("opacity",.65);
+  gN.selectAll("path").data(state.L.nuke?G.nucleaire:[]).join("path").attr("d",d=>d3.symbol(d3.symbolTriangle,Math.max(30,d[3]/40))()).attr("transform",d=>`translate(${proj([d[1],d[2]])})`)
+    .attr("fill",css("--nuke")).attr("opacity",.72)
+    .on("mousemove",(e,d)=>tip(e,`<b>${d[0]}</b><div class="r"><span>Puissance nucléaire</span><span>${fmt(d[3])} MW</span></div><div class="r"><span>Production sur 12 mois</span><span>${fmt(d[4],1)} TWh</span></div>`)).on("mouseleave",hideTip);
+  gNodes.selectAll("circle").data(state.L.flash&&PLAN()?depts:[]).join("circle").attr("cx",d=>d.xy[0]).attr("cy",d=>d.xy[1]).attr("r",rD)
+    .attr("fill",css("--flash")).attr("fill-opacity",.88).attr("stroke",css("--panel")).attr("stroke-width",.9)
+    .on("mousemove",(e,d)=>tip(e,`<b>${d.nom}</b>
+      <div class="r"><span>Nœud placé à</span><span>${d.ville?d.ville.nom:"centre du département"}</span></div>
+      <div class="r"><span>Bassin</span><span>${NAMES[d.bassin]}${d.bassin_part<.9?" ("+fmt(d.bassin_part*100)+" %)":""}</span></div>
+      <div class="r"><span>Actifs 15-64 ans (2023)</span><span>${fmt(d.actifs/1e3)} k</span></div>
+      <div class="r"><span>Modèle rapide en pointe</span><span>${fmt(d.mw,1)} MW</span></div>
+      <div class="r"><span>Hausse sur conso. 2024</span><span>${fmt(d.part*100,2)} %</span></div>
+      <div class="r"><span>Jours de restriction d'eau</span><span>${fmt(d.secheresse_part*100)} %</span></div>
+      <div class="r"><span>Postes 225 / 400 kV</span><span>${d.postes["225"]||0} / ${d.postes["400"]||0}</span></div>
+      <div class="r"><span>Réseaux de chaleur</span><span>${d.rc_n} · ${fmt(d.rc_km)} km</span></div>
+      <div class="r"><span>Logements chauffables</span><span>${fmt(Math.round(d.mw/P.PEAK*8.76*1000*P.HEAT_RECUP*P.HEAT_USE/P.MWH_LOGEMENT/100)*100)}</span></div>`)).on("mouseleave",hideTip);
+  const VV=state.L.villes?G.villes:[], big=new Set(ORDER.map(b=>basins[b].poleNom));
+  gV.selectAll("circle").data(VV).join("circle").attr("cx",v=>proj([v.lon,v.lat])[0]).attr("cy",v=>proj([v.lon,v.lat])[1]).attr("r",v=>1.2+Math.sqrt(v.pop/1e5)*1.6)
+    .attr("fill",css("--ink")).attr("fill-opacity",.55).attr("stroke",css("--bg")).attr("stroke-width",.6)
+    .on("mousemove",(e,v)=>tip(e,`<b>${v.nom}</b><div class="r"><span>Population</span><span>${fmt(v.pop)} hab.</span></div>`)).on("mouseleave",hideTip);
+  gVL.selectAll("text").data(W<560?[]:VV.filter(v=>{ if(v.pop<150000) return false; if(state.mode!=="plan") return true; const q=proj([v.lon,v.lat]); return !ORDER.some(b=>Math.hypot(basins[b].xy[0]-q[0],basins[b].xy[1]-q[1])<rH(basins[b])+28); })).join("text").attr("x",v=>proj([v.lon,v.lat])[0]+5).attr("y",v=>proj([v.lon,v.lat])[1]+3.5)
+    .attr("font-family",css("--f-body")).attr("font-size",10.5).attr("fill",css("--ink2")).attr("paint-order","stroke").attr("stroke",css("--bg")).attr("stroke-width",3).text(v=>v.nom);
+  const PR=NOW()?PROJ.slice().sort((a,b)=>(b.mw||0)-(a.mw||0)):[];
+  gP.selectAll("circle").data(PR).join("circle").attr("cx",d=>d.xy[0]).attr("cy",d=>d.xy[1])
+    .attr("fill",d=>ACTIVE(d)?css("--cap-"+d.capital):"none").attr("fill-opacity",d=>({service:.9,chantier:.9,instruction:.45,annonce:.45,concertation:.45,potentiel:0})[d.statut]??0)
+    .attr("stroke",d=>ACTIVE(d)?css("--cap-"+d.capital):css("--muted")).attr("stroke-opacity",.95)
+    .on("mousemove",(e,d)=>tip(e,`<b>${d.nom}</b><span style="color:var(--ink2)">${d.porteur||"Porteur non identifié"} · ${d.commune}</span>
+      <div class="r"><span>Statut</span><span>${STN[d.statut]||d.statut}</span></div>
+      <div class="r"><span>Puissance publiée</span><span>${d.mw?fmt(d.mw)+" MW":"non publiée"}</span></div>
+      ${d.mw_note?`<div class="r"><span></span><span>${d.mw_note}</span></div>`:""}
+      <div class="r"><span>Capital</span><span>${CAPN[d.capital]}${d.pays?" ("+d.pays+")":""}</span></div>
+      <div class="r"><span>Usage</span><span style="text-align:right">${USEN[d.usage]}</span></div>
+      <div class="r"><span>Réseau de chaleur proche</span><span>${fmt(d.rc_km,1)} km</span></div>
+      <div class="r"><span>Ville de 20 000 hab. la plus proche</span><span>${d.ville} · ${fmt(d.ville_km,0)} km, ${fmt(d.ville_km*4)} min à vélo</span></div>
+      <div class="r"><span>Restrictions d'eau (dép.)</span><span>${fmt(depts.find(x=>x.code===d.dep).secheresse_part*100)} %</span></div>`)).on("mouseleave",hideTip);
+  gPL.selectAll("text").data(PR.filter(d=>ACTIVE(d)&&d.mw>=500&&W>=560)).join("text").attr("font-family",css("--f-body")).attr("font-weight",600)
+    .attr("fill",css("--ink")).attr("paint-order","stroke").attr("stroke",css("--bg")).text(d=>d.nom.replace("SoftBank site ","SoftBank ").replace("Data4 La Porte du Hainaut","Data4 Hainaut")+" · "+fmt(d.mw)+" MW");
+  const HB=PLAN()?ORDER.map(b=>basins[b]):[];
+  const hg=gHubs.selectAll("g").data(HB).join(en=>{const g=en.append("g"); g.append("circle").attr("class","halo"); g.append("circle").attr("class","core"); g.append("rect").attr("class","tr"); return g;});
+  hg.attr("transform",d=>`translate(${d.xy})`)
+    .on("mousemove",(e,d)=>tip(e,`<b>Pôle de ${d.poleNom}</b><span style="color:var(--ink2)">${d.poleDep} · ${NAMES[d.id]}</span>
+      <div class="r"><span>Grand modèle en pointe</span><span>${fmt(d.kimi)} MW</span></div>
+      <div class="r"><span>Entraînement</span><span>${d.train?fmt(d.train)+" MW":"non"}</span></div>
+      <div class="r"><span>Sites (≤ 100 MW par site)</span><span>${d.sitesN}</span></div>
+      <div class="r"><span>Jours de restriction d'eau</span><span>${fmt(depts.find(x=>x.code===d.pole).secheresse_part*100)} % (médiane du bassin ${fmt(d.secheresse_mediane*100)} %)</span></div>
+      <div class="r"><span>Solde électrique du bassin</span><span>${fmt(d.solde_twh,1)} TWh</span></div>
+      <div class="r"><span>Dont éolien et solaire</span><span>${fmt(d.eol_twh+d.sol_twh,1)} TWh</span></div>
+      <div class="r"><span>Autres candidats</span><span>${d.candidats.slice(1,3).map(c=>c[1]).join(", ")}</span></div>`)).on("mouseleave",hideTip);
+  hg.select(".halo").attr("r",d=>rH(d)+5).attr("fill","none").attr("stroke",css("--kimi")).attr("stroke-opacity",state.L.kimi?.4:0);
+  hg.select(".core").attr("r",d=>state.L.kimi?rH(d):0).attr("fill",css("--kimi")).attr("fill-opacity",.9).attr("stroke",css("--panel")).attr("stroke-width",1.5);
+  hg.select(".tr").attr("x",-5).attr("y",-5).attr("width",10).attr("height",10).attr("transform","rotate(45)").attr("fill",css("--train")).attr("stroke",css("--panel")).attr("opacity",d=>d.entrainement&&state.L.train?1:0);
+  gLab.selectAll("text").data(HB).join("text").attr("x",d=>d.xy[0]).attr("y",d=>d.xy[1]-(state.L.kimi?rH(d):6)-8).attr("text-anchor","middle")
+    .attr("font-family",css("--f-display")).attr("font-weight",700).attr("font-size",12.5).attr("fill",css("--ink")).attr("paint-order","stroke").attr("stroke",css("--bg")).attr("stroke-width",3.5).text(d=>d.poleNom);
+  zsize(); drawFoot(); drawDeep(); scaleBar();
+}
+const tipEl=document.getElementById("tip");
+function tip(e,html){ if(pinned) return; const r=document.getElementById("stage").getBoundingClientRect(); tipEl.innerHTML=html; tipEl.hidden=false;
+  let x=e.clientX-r.left+14, y=e.clientY-r.top+14; if(x+260>W) x-=284; if(y+190>H) y-=200; tipEl.style.left=Math.max(4,x)+"px"; tipEl.style.top=Math.max(4,y)+"px"; }
+function hideTip(){ if(!pinned) tipEl.hidden=true; }
+
+let parts=[], ripples=[], acc={};
+// Flux à l'échelle : chaque point ou onde en vol représente R.unit MW.
+// En vol = débit × durée de vie, donc débit = MW / unité / durée de vie.
+const LIFE_P=2.5, LIFE_R=1/1.1, LIFE_T=5;
+function emit(key,rate,dt,fn){ if(acc[key]===undefined) acc[key]=Math.random(); acc[key]+=rate*dt; while(acc[key]>=1){ acc[key]-=1; fn(); } }
+function spawn(dt){
+  const u=R.unit, ld=load(state.hour)/KMEAN; // puissance instantanée = moyenne annuelle × profil de la journée
+  if(REAL()||Z.k>=DEEPK) return;
+  if(NOW()){ PROJ.filter(p=>ACTIVE(p)&&p.mw).forEach(p=>{ const ex=EXITS[p.usage], mw=p.mw*LF_PRIV;
+      if(ex) emit("p"+p.nom, mw/u/LIFE_P, dt, ()=>{ const t=ex[Math.floor(Math.random()*ex.length)]; parts.push({a:p.xy,b:proj(t),t:0,v:1/LIFE_P,c:"--cap-"+p.capital,s:1.8}); });
+      else if(p.usage==="fr"||p.usage==="public") emit("p"+p.nom, mw/u/LIFE_R, dt, ()=>ripples.push({x:p.xy[0],y:p.xy[1],r0:rP(p),t:0,c:"--cap-"+p.capital})); });
+    return; }
+  if(state.L.kimi) depts.forEach(d=>{ const mw=basins[d.bassin].kimi/P.PEAK*ld*d.actifs/basins[d.bassin].actifs;
+    emit("k"+d.code, mw/u/LIFE_P, dt, ()=>parts.push({a:d.xy,b:basins[d.bassin].xy,t:0,v:1/LIFE_P,c:"--kimi",s:1.7})); });
+  if(state.L.flash) depts.forEach(d=>emit("f"+d.code, d.mw/P.PEAK*ld/u/LIFE_R, dt, ()=>ripples.push({x:d.xy[0],y:d.xy[1],r0:rD(d),t:0})));
+  if(state.L.train){ const th=ORDER.filter(b=>basins[b].entrainement).map(b=>basins[b]);
+    emit("tr", P.TRAIN_MW/u/LIFE_T, dt, ()=>{ const i=Math.floor(Math.random()*th.length); let j=Math.floor(Math.random()*(th.length-1)); if(j>=i) j++; parts.push({a:th[i].xy,b:th[j].xy,t:0,v:1/LIFE_T,c:"--train",s:2.2,sq:true}); }); }
+}
+function frame(dt){
+  ctx.clearRect(0,0,W,H); const col={}, zx=v=>Z.applyX(v), zy=v=>Z.applyY(v); ["--kimi","--train","--flash","--cap-fr","--cap-etr","--cap-mixte","--cap-inconnu"].forEach(k=>col[k]=css(k));
+  ripples=ripples.filter(p=>(p.t+=dt*1.1)<1);
+  ripples.forEach(p=>{ ctx.beginPath(); ctx.arc(zx(p.x),zy(p.y),p.r0*Math.sqrt(Z.k)+p.t*11,0,7); ctx.strokeStyle=col[p.c||"--flash"]; ctx.globalAlpha=(1-p.t)*.55; ctx.lineWidth=1.2; ctx.stroke(); });
+  parts=parts.filter(p=>(p.t+=dt*p.v)<1);
+  parts.forEach(p=>{ const e=p.t<.5?2*p.t*p.t:1-Math.pow(-2*p.t+2,2)/2; const x=zx(p.a[0]+(p.b[0]-p.a[0])*e), y=zy(p.a[1]+(p.b[1]-p.a[1])*e);
+    ctx.globalAlpha=Math.min(1,(1-p.t)*3)*.9; ctx.fillStyle=col[p.c]; ctx.beginPath(); if(p.sq) ctx.rect(x-p.s,y-p.s,p.s*2,p.s*2); else ctx.arc(x,y,p.s,0,7); ctx.fill(); });
+  ctx.globalAlpha=1;
+}
+let last=performance.now();
+function tick(now){ const dt=Math.min(.05,(now-last)/1000); last=now;
+  if(state.playing){ const s=Math.min(dt*0.8,state.runLeft); state.hour=(state.hour+s)%24; state.runLeft-=s; setClock(); if(state.runLeft<=1e-6){ state.playing=false; setPlayUI(); } }
+  if(!reduce&&R&&R.unit) spawn(dt);
+  frame(reduce?0:dt); requestAnimationFrame(tick); }
+let setPlayUI=()=>{};
+function setClock(){ const h=Math.floor(state.hour), m=Math.floor((state.hour-h)*60);
+  document.getElementById("time").textContent=String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");
+  document.getElementById("hour").value=state.hour; document.getElementById("load").textContent="demande "+fmt(load(state.hour)*100)+" % du max"; }
+function update(){ R=calc(); panel(R); draw(); }
+function sizeKey(){ const el=document.getElementById("sizekey"); if(!el) return; const vals=[100,500,1000];
+  el.innerHTML=vals.map(v=>{const r=K*Math.sqrt(v); return `<span style="display:inline-flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--ink2)"><svg width="${2*r+2}" height="${2*r+2}"><circle cx="${r+1}" cy="${r+1}" r="${r}" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>${v<1000?v+" MW":"1 GW"}</span>`;}).join(""); }
+function scaleLegend(){ const u=R.unit, el=document.getElementById("scale"); if(!el) return;
+  el.innerHTML=NOW()?`<span>1 point ou 1 onde = <b>${fmt(u)} MW</b></span>`:`<span><i style="background:var(--kimi)"></i>1 point = <b>${fmt(u)} MW</b></span><span><i style="background:var(--flash)"></i>1 onde = <b>${fmt(u)} MW</b></span>`; }
+
+
+// ================= Carte profonde : du pays au bâtiment, sur la même carte
+// Données réelles téléchargées à l'avance (IGN : RPG, BD TOPO ; France Chaleur Urbaine ; Géoportail de l'urbanisme),
+// chargées par zone quand on zoome. Trait plein : constaté. Tirets : estimé ou imaginé.
+const DEEPK=22, SITEK=6, PLAN=()=>state.mode==="plan";
+const CROPF={"Blé tendre":"cer","Orge":"cer","Autres céréales":"cer","Riz":"cer","Maïs":"mai","Colza":"ole","Tournesol":"ole","Autres oléagineux":"ole",
+  "Prairies permanentes":"pra","Prairies temporaires":"pra","Fourrage":"pra","Estives et landes":"pra"};
+const CROPC={cer:["#d6c28c","Céréales"],mai:["#e3cf9c","Maïs"],ole:["#d1a75a","Oléagineux"],pra:["#9db48a","Prairies et fourrage"],aut:["#bdb09d","Autres cultures"]};
+const cropOf=c=>CROPF[c]||"aut";
+const DEEP={plan:null,tr:null,index:null,det:{},loading:{},ver:0,focus:null};
+const merc2ll=p=>[p[0]/6378137*180/Math.PI,(2*Math.atan(Math.exp(p[1]/6378137))-Math.PI/2)*180/Math.PI];
+const gDet=gZ.insert("g",()=>gH.node()), gFoot=gZ.insert("g",()=>gNodes.node()), gRep=gZ.append("g");
+let deepVer=-1;
+function loadDeep(){
+  if(DEEP.plan||DEEP.loading.base) return;
+  DEEP.loading.base=true;
+  Promise.all(["det/plan_sites.json","det/index.json","tr/taille_reelle.json"].map(u=>fetch(u).then(r=>r.json())))
+    .then(([p,i,t])=>{ DEEP.plan=p; DEEP.index=i; DEEP.tr=t; gotoBar(); realPanel(); drawFoot(); drawDeep(); })
+    .catch(()=>{ DEEP.loading.base=false; });
+}
+// chemin plan projeté : pas de problème de sens des anneaux, et rapide
+function pth(geom){ const ring=r=>{ let s=""; for(let i=0;i<r.length;i++){ const q=proj(r[i]); s+=(i?"L":"M")+q[0].toFixed(2)+","+q[1].toFixed(2); } return s; };
+  const t=geom.type, c=geom.coordinates;
+  if(t==="Polygon") return c.map(r=>ring(r)+"Z").join("");
+  if(t==="MultiPolygon") return c.map(p=>p.map(r=>ring(r)+"Z").join("")).join("");
+  if(t==="LineString") return ring(c);
+  if(t==="MultiLineString") return c.map(ring).join("");
+  return ""; }
+const ringPath=r=>pth({type:"Polygon",coordinates:[r]});
+// rectangle de w × h mètres centré sur (lon, lat), tourné de ang degrés
+function rect(lon,lat,w,h,ang){ const a=ang*Math.PI/180, c=Math.cos(a), s_=Math.sin(a), kx=111320*Math.cos(lat*Math.PI/180), ky=110540;
+  return [[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2],[-w/2,-h/2]].map(([x,y])=>[lon+(x*c-y*s_)/kx, lat+(x*s_+y*c)/ky]); }
+function viewBBox(){ const a=proj.invert(Z.invert([0,0])), b=proj.invert(Z.invert([W,H])); return [Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])]; }
+const inter=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
+// Détails dessinés sur un canevas sous la carte SVG : un appel de dessin par couche et par zone, au lieu de dizaines de milliers d'éléments SVG.
+const deepC=document.getElementById("deep"), dctx=deepC.getContext("2d"), hctx=document.createElement("canvas").getContext("2d");
+const ROADW=[0,2.6,2,1.4,1,.7];
+// Grille de 6 × 6 cellules par zone : on ne dessine que les cellules visibles. Bâti et petites routes seulement de près.
+function sbbox(sp,b){ const m=sp.match(/-?\d+\.?\d*/g); if(m) for(let i=0;i<m.length;i+=2){ const x=+m[i], y=+m[i+1]; if(x<b[0])b[0]=x; if(x>b[2])b[2]=x; if(y<b[1])b[1]=y; if(y>b[3])b[3]=y; } return b; }
+function buildDet(id,d){
+  const ib=DEEP.index.find(x=>x.id===id).bbox, q1=proj([ib[0],ib[1]]), q2=proj([ib[2],ib[3]]);
+  const bb=[Math.min(q1[0],q2[0]),Math.min(q1[1],q2[1]),Math.max(q1[0],q2[0]),Math.max(q1[1],q2[1])], N=6;
+  const cells=[]; for(let i=0;i<N*N;i++) cells.push({b:[1e9,1e9,-1e9,-1e9],eau:[],champs:{},zones:[],bati:[],roads:[[],[],[],[],[],[]],chaleur:[]});
+  const put=(sp,f)=>{ if(!sp) return; const m=sp.match(/^M(-?[\d.]+),(-?[\d.]+)/); if(!m) return;
+    const cx=Math.max(0,Math.min(N-1,Math.floor((+m[1]-bb[0])/(bb[2]-bb[0])*N))), cy=Math.max(0,Math.min(N-1,Math.floor((+m[2]-bb[1])/(bb[3]-bb[1])*N)));
+    const c=cells[cy*N+cx]; sbbox(sp,c.b); f(c,sp); };
+  d.eau.forEach(g=>put(pth(g),(c,sp)=>c.eau.push(sp)));
+  d.champs.forEach(x=>{ const col=CROPC[cropOf(x.c)][0]; put(pth(x.g),(c,sp)=>(c.champs[col]=c.champs[col]||[]).push(sp)); });
+  d.zones.forEach(x=>put(pth(x.g),(c,sp)=>c.zones.push(sp)));
+  d.bati.forEach(g=>put(pth(g),(c,sp)=>c.bati.push(sp)));
+  d.routes.forEach(x=>put(pth(x.g),(c,sp)=>c.roads[x.i]&&c.roads[x.i].push(sp)));
+  d.chaleur.forEach(x=>put(pth(x.g),(c,sp)=>c.chaleur.push(sp)));
+  const P=a=>a.length?new Path2D(a.join("")):null;
+  const out=cells.filter(c=>c.b[0]<1e9).map(c=>({b:c.b,eau:P(c.eau),champs:Object.entries(c.champs).map(([col,a])=>[col,P(a)]),zones:P(c.zones),bati:P(c.bati),roads:c.roads.map(P),chaleur:P(c.chaleur)}));
+  const hit=[]; const addHit=(g,html,kind)=>{ const sp=pth(g); if(!sp) return; hit.push({b:sbbox(sp,[1e9,1e9,-1e9,-1e9]),p:new Path2D(sp),html,kind}); };
+  d.chaleur.forEach(x=>addHit(x.g,`<b>${x.n}</b><span style="color:var(--ink2)">Réseau de chaleur (France Chaleur Urbaine)</span>`,"l"));
+  d.zones.forEach(x=>addHit(x.g,`<b>${x.n||"Zone d'activités"}</b><span style="color:var(--ink2)">Zone d'activités (BD TOPO)</span>`,"a"));
+  d.champs.forEach(x=>addHit(x.g,`<b>${x.c}</b><span style="color:var(--ink2)">Parcelle déclarée à la PAC</span>`,"a"));
+  return {bb,cells:out,hit};
+}
+function viewXY(){ const a=Z.invert([0,0]), b=Z.invert([W,H]); return [a[0],a[1],b[0],b[1]]; }
+// Champs de toute la France (RPG 2025, IGN), seulement quand on se rapproche :
+// une image d'ensemble à 300 m par pixel, puis des dalles à 52 m par pixel, chargées à la demande et oubliées hors de l'écran.
+const RPGK=6, RPGK1=9;
+{ const ck=document.createElement("div"); ck.className="cropkey"; ck.setAttribute("aria-label","Légende des champs");
+  ck.innerHTML=[["#fdff8f","Blé, orge, céréales"],["#00fc03","Maïs"],["#ffecb2","Colza, tournesol"],["#bfff60","Prairies"],["#de01e4","Vignes"],["#008081","Betteraves, cultures industrielles"]].map(([c,l])=>`<span><i style="background:${c};filter:saturate(.55)"></i>${l}</span>`).join("")+`<small>Champs déclarés à la PAC en 2025 et Plan IGN (Géoplateforme). En trait plein les périmètres officiels, en hachures et tirets les bâtiments estimés et les sites imaginés du plan.</small>`;
+  document.getElementById("stage").appendChild(ck); }
+const RPG={i:[null,null],img:{},use:[],ver:-1,fr:null,loading:false};
+const fieldsOn=()=>Z.k>=RPGK&&state.bg==="bassin";
+function loadRPG(){ if(RPG.loading) return; RPG.loading=true;
+  Promise.all(["rpg0/index.json","rpg1/index.json"].map(u=>fetch(u).then(r=>r.json()))).then(([a,b])=>{ RPG.i=[a,b]; a.chunks.forEach(c=>rpgImg(c.f)); paintDeep(); }).catch(()=>{ RPG.loading=false; }); }
+function rpgImg(f){ let o=RPG.img[f];
+  if(!o){ o=RPG.img[f]={im:new Image(),ok:false}; o.im.onload=()=>{ o.ok=true; if(!zoomBusy()) paintDeep(); }; o.im.src=f; }
+  if(f.startsWith("rpg1/")){ RPG.use=RPG.use.filter(x=>x!==f); RPG.use.push(f);
+    while(RPG.use.length>20){ const old=RPG.use.shift(); delete RPG.img[old]; } }
+  return o; }
+function paintRPG(k,v){
+  const L=k>=RPGK1&&RPG.i[1]?RPG.i[1]:RPG.i[0]; if(!L) return;
+  const s=proj.scale(), [tx,ty]=proj.translate();
+  // pas de double dessin là où les parcelles vectorielles sont chargées
+  dctx.save(); const cl=new Path2D(); cl.rect(v[0]-1e4,v[1]-1e4,2e4,2e4);
+  if(k>=DEEPK) Object.values(DEEP.cv).forEach(c=>cl.rect(c.bb[0],c.bb[3],c.bb[2]-c.bb[0],c.bb[1]-c.bb[3]));
+  dctx.clip(cl,"evenodd");
+  dctx.imageSmoothingEnabled=true; dctx.imageSmoothingQuality="high"; dctx.globalAlpha=.85;
+  const fall=L===RPG.i[1]&&RPG.i[0];
+  L.chunks.forEach(c=>{ const x=tx+s*c.x, y=ty-s*c.y, w=s*c.w, h=s*c.h;
+    if(x>v[2]||x+w<v[0]||y>v[3]||y+h<v[1]) return;
+    const o=rpgImg(c.f);
+    if(o.ok) dctx.drawImage(o.im,x,y,w,h);
+    else if(fall){ fall.chunks.forEach(c0=>{ const o0=RPG.img[c0.f]; if(o0&&o0.ok){ dctx.save(); dctx.beginPath(); dctx.rect(x,y,w,h); dctx.clip(); dctx.drawImage(o0.im,tx+s*c0.x,ty-s*c0.y,s*c0.w,s*c0.h); dctx.restore(); } }); }
+  });
+  dctx.restore(); dctx.globalAlpha=1;
+}
+function paintDeep(){
+  const dpr=Math.min(1.5,window.devicePixelRatio||1), w=Math.round(W*dpr), h=Math.round(H*dpr);
+  if(deepC.width!==w||deepC.height!==h){ deepC.width=w; deepC.height=h; }
+  dctx.setTransform(1,0,0,1,0,0); dctx.clearRect(0,0,w,h);
+  return; // le fond de carte est désormais rendu par MapLibre
+  const k=Z.k, v=viewXY(), cs={ink:css("--ink"),ink2:css("--ink2"),water:css("--water")||"#9cc3e0",heat:css("--heat")};
+  dctx.setTransform(dpr*k,0,0,dpr*k,dpr*Z.x,dpr*Z.y); dctx.lineJoin="round"; dctx.lineCap="round";
+  // sol de la France, puis les champs déclarés à la PAC sur tout le territoire (images pré-calculées)
+  if(RPG.ver!==DEEP.ver){ RPG.ver=DEEP.ver; RPG.fr=new Path2D(G.depts.features.map(pth).join("")); }
+  dctx.fillStyle=css("--land")||css("--panel"); dctx.fill(RPG.fr);
+  paintRPG(k,v);
+  if(k<DEEPK) return;
+  const iv=c=>c.b[0]<v[2]&&c.b[2]>v[0]&&c.b[1]<v[3]&&c.b[3]>v[1];
+  const areas=Object.values(DEEP.cv).filter(c=>iv({b:c.bb})), vis=areas.flatMap(c=>c.cells.filter(iv)), near=k>=45;
+  // limite de la zone détaillée : au-delà, pas de données téléchargées
+  areas.forEach(c=>{ dctx.globalAlpha=.5; dctx.strokeStyle=cs.ink2; dctx.lineWidth=1/k; dctx.setLineDash([2/k,4/k]); dctx.strokeRect(c.bb[0],c.bb[1],c.bb[2]-c.bb[0],c.bb[3]-c.bb[1]); dctx.setLineDash([]); });
+  dctx.globalAlpha=.75; dctx.fillStyle=cs.water; vis.forEach(c=>c.eau&&dctx.fill(c.eau));
+  vis.forEach(c=>c.champs.forEach(([col,p])=>{ dctx.globalAlpha=.62; dctx.fillStyle=col; dctx.fill(p); dctx.globalAlpha=1; dctx.strokeStyle=col; dctx.lineWidth=.6/k; dctx.stroke(p); }));
+  dctx.strokeStyle=cs.ink2; dctx.fillStyle=cs.ink2; dctx.lineWidth=.8/k; dctx.setLineDash([3/k,3/k]);
+  vis.forEach(c=>{ if(!c.zones) return; dctx.globalAlpha=.06; dctx.fill(c.zones); dctx.globalAlpha=1; dctx.stroke(c.zones); }); dctx.setLineDash([]);
+  if(near){ dctx.globalAlpha=.42; dctx.fillStyle=cs.ink2; vis.forEach(c=>c.bati&&dctx.fill(c.bati)); }
+  for(let i=1;i<=5;i++){ if(!near&&i>=4) continue; dctx.globalAlpha=i<=2?.7:.5; dctx.strokeStyle=i<=2?cs.ink:cs.ink2; dctx.lineWidth=ROADW[i]/k; vis.forEach(c=>c.roads[i]&&dctx.stroke(c.roads[i])); }
+  dctx.globalAlpha=1; dctx.strokeStyle=cs.heat; dctx.lineWidth=2/k; dctx.setLineDash([5/k,3/k]); vis.forEach(c=>c.chaleur&&dctx.stroke(c.chaleur)); dctx.setLineDash([]);
+  dctx.globalAlpha=1;
+}
+DEEP.cv={};
+const dLoad=Object.assign(document.createElement("div"),{className:"dload",textContent:"Chargement des détails…",hidden:true}); document.getElementById("stage").appendChild(dLoad);
+const setLoad=()=>{ dLoad.hidden=!Object.keys(DEEP.loading).some(id=>id!=="base"&&DEEP.loading[id]&&!DEEP.det[id]); };
+let fillsHidden=false;
+function drawDeep(){
+  const deep=Z.k>=DEEPK, fo=fieldsOn(); document.body.classList.toggle("deep",deep); document.body.classList.toggle("fields",fo);
+  if(fo!==fillsHidden){ fillsHidden=fo; gB.attr("display",fo?"none":null); gD.selectAll("path").style("fill-opacity",fo?0:null); }
+  document.getElementById("certain").hidden=Z.k<SITEK||fieldsOn();
+  paintDeep();
+}
+// survol des détails du canevas : champs, zones d'activités, réseaux de chaleur
+let hovRaf=0;
+svg.on("mousemove.deep",e=>{ if(Z.k<DEEPK||zoomBusy()||gFoot.node().contains(e.target)||gRep.node().contains(e.target)) return;
+  const [mx,my]=d3.pointer(e,svg.node()); if(hovRaf) return; hovRaf=requestAnimationFrame(()=>{ hovRaf=0;
+    const [x,y]=Z.invert([mx,my]); hctx.lineWidth=8/Z.k; let found=null;
+    for(const c of Object.values(DEEP.cv)){ if(x<c.bb[0]||x>c.bb[2]||y<c.bb[1]||y>c.bb[3]) continue;
+      for(const h of c.hit){ if(x<h.b[0]-4/Z.k||x>h.b[2]+4/Z.k||y<h.b[1]-4/Z.k||y>h.b[3]+4/Z.k) continue;
+        if(h.kind==="l"?hctx.isPointInStroke(h.p,x,y):hctx.isPointInPath(h.p,x,y)){ found=h; break; } } if(found) break; }
+    if(found) tip(e,found.html); else hideTip(); }); })
+  .on("mouseleave.deep",()=>hideTip());
+// emprises au sol : grands projets privés (constatés + estimés) et sites du plan (imaginés, dimensionnés)
+function drawFoot(){
+  if(!DEEP.plan||!proj) return;
+  const showPriv=NOW()||REAL(), showPlan=PLAN()||REAL(), FEAT=[], k=Z.k;
+  if(showPriv) DEEP.tr.sites.forEach(S=>{ const zone=S.zone_merc.map(merc2ll), agri=S.agri_ha/S.zone_ha;
+    FEAT.push({t:"pz",id:"prive_"+S.id,d:ringPath(zone),S,agri});
+    S.modules.forEach(m=>FEAT.push({t:"pm",d:ringPath(m.map(merc2ll)),S})); });
+  // autres projets à puissance publiée : emprise estimée, posée au centre de la commune (terrain non publié)
+  if(showPriv) estProj().forEach(p=>{ const A=p.mw*200; FEAT.push({t:"pe",d:ringPath(rect(p.lon,p.lat,Math.sqrt(2*A),Math.sqrt(A/2),0)),p,A}); });
+  if(showPlan){
+    depts.forEach(d=>{ const n=DEEP.plan.noeuds[d.code]; if(!n) return; const A=Math.max(300,d.mw*200), w=Math.sqrt(2*A);
+      FEAT.push({t:"nz",d:ringPath(n.zone),n,dep:d});
+      FEAT.push({t:"nf",d:ringPath(rect(n.lon,n.lat,w,w/2,n.ang)),n,dep:d,A}); });
+    ORDER.forEach(b=>{ const P=DEEP.plan.poles[b], B=basins[b]; if(!P) return; const N=Math.min(P.slots.length,B.sitesN);
+      P.slots.slice(0,N).forEach((sl,i)=>FEAT.push({t:"ps",d:ringPath(sl.p),sl,B,P,i,N})); });
+  }
+  const st={pz:{s:"#d6392c",w:2.2,da:null,f:"none"},pm:{s:css("--ink"),w:1.2,da:"4 3",f:"url(#hatch)"},nz:{s:css("--flash"),w:1,da:"2 3",f:"none"},nf:{s:css("--ink"),w:1.2,da:"4 3",f:"url(#hatchp)"},ps:{s:css("--ink"),w:1.2,da:"4 3",f:"url(#hatchk)"},pe:{s:"#d6392c",w:1.2,da:"4 3",f:"url(#hatch)"}};
+  gFoot.selectAll("path").data(FEAT).join("path").attr("d",f=>f.d).attr("fill",f=>st[f.t].f).attr("stroke",f=>st[f.t].s).attr("stroke-width",f=>st[f.t].w)
+    .attr("stroke-dasharray",f=>st[f.t].da).attr("vector-effect","non-scaling-stroke")
+    .on("mousemove",(e,f)=>tip(e,footTip(f))).on("mouseleave",hideTip)
+    .on("click",(e,f)=>{ if(f.t==="pz") focusOn("prive_"+f.S.id); });
+  gFoot.selectAll("path").filter(f=>f.t==="ps"||f.t==="nf"||f.t==="nz").raise();
+  // trait vélo vers le centre-ville, au zoom ville
+  const BIKE=showPlan?depts.filter(d=>DEEP.plan.noeuds[d.code]&&d.ville).map(d=>({n:DEEP.plan.noeuds[d.code],v:d.ville})):[];
+  gFoot.selectAll("line").data(k>=DEEPK?BIKE:[]).join("line").attr("x1",x=>proj([x.n.lon,x.n.lat])[0]).attr("y1",x=>proj([x.n.lon,x.n.lat])[1])
+    .attr("x2",x=>proj([x.v.lon,x.v.lat])[0]).attr("y2",x=>proj([x.v.lon,x.v.lat])[1]).attr("stroke","#1f6feb").attr("stroke-width",1.6).attr("stroke-dasharray","1 4").attr("stroke-linecap","round").attr("vector-effect","non-scaling-stroke");
+  footLabels();
+}
+function footTip(f){
+  if(f.t==="pe") return `<b>${f.p.nom} · ${f.p.commune}</b><span style="color:var(--ink2)">${f.p.porteur||""}</span><span style="color:var(--ink2)">Surface estimée à ${fmt(f.A/1e4)} ha pour ${fmt(f.p.mw)} MW (200 m² par MW), placée au centre de la commune faute de terrain publié.</span>`;
+  if(f.t==="pz"||f.t==="pm") return `<b>${f.S.nom} · ${f.S.lieu.split(/[,(]/)[0].trim()}</b><span style="color:var(--ink2)">${f.t==="pz"?`Périmètre d'urbanisme de ${fmt(f.S.zone_ha)} ha, dont ${fmt(f.S.agri_ha)} ha de champs déclarés à la PAC`:`Bâtiment estimé, 2 ha au sol pour 100 MW`}</span>`;
+  if(f.t==="nz") return `<b>${f.n.zone_nom||"Zone d'activités"}</b><span style="color:var(--ink2)">${f.n.ville}, zone d'activités existante de ${fmt(f.n.zone_ha,1)} ha</span>`;
+  if(f.t==="nf") return `<b>Nœud du modèle rapide · ${f.n.ville}</b><span style="color:var(--ink2)">Site imaginé de ${fmt(f.A/1e4,2)} ha au sol pour ${fmt(f.dep.mw,1)} MW · ${fmt(f.n.velo_km,1)} km du centre, ${fmt(f.n.velo_km*4)} min à vélo · réseau de chaleur à ${fmt(f.n.chaleur_km,1)} km</span>`;
+  return `<b>Pôle de ${f.P.ville} · site ${f.i+1} sur ${f.B.sitesN} · ${f.sl.ville}</b><span style="color:var(--ink2)">Site imaginé ${f.sl.niv===2?"de 1 ha sur 2 niveaux":"de 2 ha"} pour 100 MW · ${fmt(f.sl.velo_km,1)} km du centre de ${f.sl.ville}, ${fmt(f.sl.velo_km*4)} min à vélo · réseau de chaleur à ${fmt(f.sl.chaleur_km,1)} km</span>`;
+}
+// repères au zoom pays (onglet Taille réelle) et étiquettes des emprises
+function footLabels(){
+  if(!DEEP.plan) return; const k=Z.k, L=[];
+  if(NOW()||REAL()) DEEP.tr.sites.forEach(S=>{ const c=merc2ll(S.centre), friche=S.agri_ha/S.zone_ha<.1;
+    L.push({ll:c,t:`${S.nom} · ${friche?"friche":fmt(S.agri_ha)+" ha de champs"}`,c:"#d6392c",id:"prive_"+S.id}); });
+  if(PLAN()||REAL()) ORDER.forEach(b=>{ const P=DEEP.plan.poles[b]; if(!P||!P.slots.length) return; const p=P.slots[0].p[0];
+    L.push({ll:p,t:`Pôle de ${P.ville} · ${poleLbl(b)}`,c:css("--kimi"),id:"pole_"+b}); });
+  const show=REAL()||k>=SITEK;
+  gRep.selectAll("g").data(show?L:[],d=>d.id).join(en=>{ const g=en.append("g").style("cursor","pointer"); g.append("rect"); g.append("text"); return g; })
+    .attr("transform",d=>{ const q=proj(d.ll); return `translate(${q[0]},${q[1]}) scale(${1/k})`; })
+    .on("click",(e,d)=>focusOn(d.id))
+    .call(g=>{ g.select("rect").attr("x",-5).attr("y",-5).attr("width",10).attr("height",10).attr("fill","none").attr("stroke",d=>d.c).attr("stroke-width",2);
+      g.select("text").attr("x",9).attr("y",4).attr("font-family",css("--f-body")).attr("font-size",12).attr("font-weight",700).attr("fill",d=>d.c)
+        .attr("paint-order","stroke").attr("stroke",css("--bg")).attr("stroke-width",3.5).text(d=>d.t); });
+}
+// sites placés d'un pôle (au plus le besoin), villes hôtes, libellé honnête placé / nécessaire
+function poleSl(b){ const P=DEEP.plan.poles[b]; return P.slots.slice(0,Math.min(P.slots.length,basins[b].sitesN)); }
+function poleVilles(b){ const m=new Map(); poleSl(b).forEach(s=>{ if(!m.has(s.ville)) m.set(s.ville,[]); m.get(s.ville).push(s); }); return m; }
+function poleLbl(b){ const n=poleSl(b).length, N=basins[b].sitesN; return n<N?`${n} sur ${N} sites`:`${N} sites`; }
+// projets privés à puissance publiée hors des quatre périmètres connus
+function estProj(){ const loc=new Set(DEEP.tr.sites.map(S=>S.lieu.split(/[,(]/)[0].trim())); return PROJ.map((p,i)=>(p.i=i,p)).filter(p=>p.mw&&!loc.has(p.commune)); }
+// aller à : vol vers une emprise
+function bboxOf(id){
+  if(id.startsWith("proj_")){ const p=PROJ[+id.slice(5)], A=Math.max(2e4,(p.mw||10)*200); return rect(p.lon,p.lat,Math.sqrt(2*A)*2.5,Math.sqrt(A/2)*2.5,0); }
+  if(id.startsWith("node_")){ const n=DEEP.plan.noeuds[id.slice(5)]; return n.zone; }
+  if(id.startsWith("prive_")){ const S=DEEP.tr.sites.find(x=>"prive_"+x.id===id); return S.zone_merc.map(merc2ll); }
+  const [b,v]=id.slice(5).split("@"), P=DEEP.plan.poles[b], m=poleVilles(b);
+  const ss=m.get(v)||m.get(P.ville)||[...m.values()][0]||P.slots.slice(0,1); return ss.flatMap(s=>s.p);
+}
+function focusOn(id){
+  if(!DEEP.plan) return; DEEP.focus=id; const pts=bboxOf(id).map(p=>proj(p));
+  const x0=d3.min(pts,p=>p[0]), x1=d3.max(pts,p=>p[0]), y0=d3.min(pts,p=>p[1]), y1=d3.max(pts,p=>p[1]);
+  const k=Math.min(900,Math.max(DEEPK*1.2,0.55*Math.min(W/(x1-x0||1),H/(y1-y0||1))));
+  const t=d3.zoomIdentity.translate(W/2-k*(x0+x1)/2,H/2-k*(y0+y1)/2).scale(k);
+  stageSel.transition().duration(1400).call(zoom.transform,t);
+  gotoBar(); realPanel();
+}
+function gotoBar(){
+  const el=document.getElementById("goto"); if(!el||!DEEP.plan){ return; }
+  const priv=(NOW()||REAL())?DEEP.tr.sites.map(S=>[`prive_${S.id}`,S.lieu.split(/[,(]/)[0].trim(),S.agri_ha/S.zone_ha<.1?"friche":fmt(S.agri_ha)+" ha"]):[];
+  const pol=(PLAN()||REAL())?ORDER.filter(b=>DEEP.plan.poles[b]&&DEEP.plan.poles[b].slots.length).map(b=>[`pole_${b}`,DEEP.plan.poles[b].ville,poleLbl(b)]):[];
+  el.innerHTML=`<button type="button" data-id="france">France</button>`+(priv.length?`<span class="sep"></span>`:"")+priv.map(x=>`<button type="button" data-id="${x[0]}" aria-pressed="${DEEP.focus===x[0]}">${x[1]}<small>${x[2]}</small></button>`).join("")
+    +(pol.length?`<span class="sep"></span>`:"")+pol.map(x=>`<button type="button" data-id="${x[0]}" aria-pressed="${(DEEP.focus||"").split("@")[0]===x[0]}">${x[1]}<small>${x[2]}</small></button>`).join("");
+}
+document.getElementById("goto").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return;
+  if(b.dataset.id==="france"){ DEEP.focus=null; stageSel.transition().duration(1000).call(zoom.transform,d3.zoomIdentity); gotoBar(); realPanel(); } else focusOn(b.dataset.id); });
+document.getElementById("zin").onclick=()=>stageSel.transition().duration(300).call(zoom.scaleBy,2.5);
+document.getElementById("zout").onclick=()=>stageSel.transition().duration(300).call(zoom.scaleBy,0.4);
+document.getElementById("zfr").onclick=()=>{ DEEP.focus=null; stageSel.transition().duration(900).call(zoom.transform,d3.zoomIdentity); gotoBar(); realPanel(); };
+function scaleBar(){ if(!proj) return; svg.selectAll("defs pattern").attr("patternTransform",`rotate(45) scale(${1/Z.k})`); const c=Z.invert([W/2,H/2]), a=proj.invert(c), b=proj.invert([c[0]+100/Z.k,c[1]]);
+  const mpp=d3.geoDistance(a,b)*6371008/100, nice=[10,20,50,100,200,500,1000,2000,5000,10000,20000,50000,100000,200000], L=nice.find(v=>v/mpp>=70)||200000;
+  const el=document.getElementById("mscale"); el.querySelector("i").style.width=(L/mpp)+"px"; el.querySelector("span").textContent=L>=1000?fmt(L/1000)+" km":L+" m"; }
+// panneau de l'onglet Taille réelle
+function realPanel(){
+  const el=document.getElementById("realPanel"); if(!el) return;
+  if(!DEEP.plan){ el.innerHTML=`<p class="sub">Chargement des surfaces…</p>`; return; }
+  const sites=[...DEEP.tr.sites.map(S=>({id:"prive_"+S.id,nom:S.nom,sub:S.lieu.split(/[,(]/)[0].trim()+" · "+fmt(S.mw)+" MW",kind:"prive"})),
+    ...ORDER.filter(b=>DEEP.plan.poles[b]&&DEEP.plan.poles[b].slots.length).map(b=>({id:"pole_"+b,nom:"Pôle de "+DEEP.plan.poles[b].ville,sub:"plan · "+fmt(basins[b].mw)+" MW",kind:"plan"}))];
+  const f=DEEP.focus; let facts="";
+  if(f&&f.startsWith("prive_")){ const S=DEEP.tr.sites.find(x=>"prive_"+x.id===f), cult=S.cultures.filter(c=>c[1]>=.5).slice(0,5);
+    facts=`<div class="rfacts"><div><h3>${S.nom}</h3><p class="sub">${S.lieu} · ${S.porteur}</p></div><div class="kpis">
+      ${kpiHTML([fmt(S.zone_ha)+" ha","périmètre d'urbanisme ("+S.surf+")"])}
+      ${kpiHTML([fmt(S.agri_ha)+" ha","de champs déclarés à la PAC dans ce périmètre",S.agri_ha/S.zone_ha,fmt(S.agri_ha/S.zone_ha*100)+" % du périmètre"])}
+      ${kpiHTML([fmt(S.bati_ha)+" ha","de surface bâtie estimée pour "+fmt(S.mw)+" MW ("+S.n_modules+" bâtiments de 2 ha"+(S.modules.length<S.n_modules?", dont "+S.modules.length+" tiennent de plain-pied, le reste demande des étages":"")+")",S.bati_ha/S.zone_ha,fmt(S.bati_ha/S.zone_ha*100)+" % du périmètre"])}
+      ${kpiHTML([fmt(S.ville.km,1)+" km",S.ville.nom+", ville de 20 000 habitants la plus proche, "+fmt(S.ville.km*4)+" min à vélo à vol d'oiseau"])}
+      ${kpiHTML([fmt(S.rc_km,1)+" km","du réseau de chaleur le plus proche"])}</div>
+      ${cult.length?`<div class="cult">${cult.map(c=>`<span><i style="background:${CROPC[cropOf(c[0])][0]}"></i>${c[0]} ${fmt(c[1])} ha</span>`).join("")}</div>`:""}
+      <p>${S.occ} ${S.prec}</p><p>Source : ${S.src.map(x=>`<a href="${x[1]}" target="_blank" rel="noopener">${x[0]}</a>`).join(", ")}.</p></div>`; }
+  else if(f&&f.startsWith("pole_")){ const b=f.slice(5).split("@")[0], P=DEEP.plan.poles[b], B=basins[b], sl=poleSl(b), vm=poleVilles(b), ha=d3.sum(sl,s=>s.niv===2?1:2), cur=f.split("@")[1]||P.ville;
+    facts=`<div class="rfacts"><div><h3>Pôle de ${P.ville}</h3><p class="sub">${NAMES[b]} · grand modèle${B.train?" et entraînement":""}</p></div><div class="kpis">
+      ${kpiHTML([fmt(B.mw)+" MW","en pointe avec ces réglages, répartis sur "+B.sitesN+" sites de 100 MW maximum"])}
+      ${kpiHTML([sl.length+" sur "+B.sitesN,"sites placés sur des zones d'activités existantes, "+fmt(ha)+" ha au sol"+(sl.length<B.sitesN?". Il manque "+(B.sitesN-sl.length)+(B.sitesN-sl.length>1?" emplacements":" emplacement")+", faute de place libre en ville dans ce bassin":""),sl.length/B.sitesN])}
+      ${kpiHTML([fmt(d3.min(sl,s=>s.velo_km),1)+" à "+fmt(d3.max(sl,s=>s.velo_km),1)+" km","du centre-ville, soit "+fmt(d3.max(sl,s=>s.velo_km)*4)+" min à vélo maximum à vol d'oiseau"])}
+      ${kpiHTML([fmt(d3.min(sl,s=>s.chaleur_km),1)+" à "+fmt(d3.max(sl,s=>s.chaleur_km),1)+" km","du réseau de chaleur le plus proche"])}</div>
+      ${vm.size>1?`<div class="site-list">${[...vm].map(([v,ss])=>`<button type="button" data-id="pole_${b}@${v}" aria-pressed="${cur===v}"><span>${v}</span><small>${ss.length} site${ss.length>1?"s":""}</small></button>`).join("")}</div>`:""}
+      <p>Ces emplacements sont imaginés. Ce sont des surfaces libres de 200 × 100 m repérées dans les zones d'activités (BD TOPO), hors bâtiments existants, triées selon leur proximité avec un réseau de chaleur puis avec le centre-ville. Ce sont des exemples à l'échelle, pas des parcelles choisies.</p></div>`; }
+  else if(f&&f.startsWith("node_")){ const d=depts.find(x=>x.code===f.slice(5)), n=DEEP.plan.noeuds[d.code], A=Math.max(300,d.mw*200);
+    facts=`<div class="rfacts"><div><h3>Nœud de ${n.ville}</h3><p class="sub">${d.nom} · modèle rapide</p></div><div class="kpis">
+      ${kpiHTML([fmt(d.mw,1)+" MW","en pointe avec ces réglages"])}
+      ${kpiHTML([fmt(A)+" m²","au sol, dans "+(n.zone_nom||"une zone d'activités")+" ("+fmt(n.zone_ha,1)+" ha)"])}
+      ${kpiHTML([fmt(n.velo_km,1)+" km","du centre de "+n.ville+", "+fmt(n.velo_km*4)+" min à vélo à vol d'oiseau"])}
+      ${kpiHTML([fmt(n.chaleur_km,1)+" km","du réseau de chaleur le plus proche"])}</div></div>`; }
+  else if(f&&f.startsWith("proj_")){ const p=PROJ[+f.slice(5)];
+    facts=`<div class="rfacts"><div><h3>${p.nom}</h3><p class="sub">${p.commune} · ${p.porteur||"porteur non identifié"}</p></div><div class="kpis">
+      ${kpiHTML([fmt(p.mw)+" MW",p.mw_note||"puissance publiée"])}
+      ${kpiHTML([fmt(p.mw*200/1e4)+" ha","au sol estimés (200 m² par MW), terrain exact non publié"])}
+      ${kpiHTML([fmt(p.ville_km)+" km",p.ville+", ville de 20 000 habitants la plus proche"])}
+      ${kpiHTML([fmt(p.rc_km,1)+" km","du réseau de chaleur le plus proche"])}</div>${p.note?`<p>${p.note}</p>`:""}</div>`; }
+  el.innerHTML=`<div class="site-list">${sites.map(x=>`<button type="button" data-id="${x.id}" aria-pressed="${(f||"").split("@")[0]===x.id}"><span>${x.nom}</span><small>${x.sub}</small></button>`).join("")}</div>${facts}
+    <div class="pick"><label>Autre projet privé<select data-pick="proj"><option value="">Choisir…</option>${estProj().sort((a,b)=>b.mw-a.mw).map(p=>`<option value="proj_${p.i}" ${f==="proj_"+p.i?"selected":""}>${p.commune} · ${p.nom} · ${fmt(p.mw)} MW</option>`).join("")}</select></label>
+      <label>Nœud du plan<select data-pick="node"><option value="">Choisir…</option>${depts.filter(d=>DEEP.plan.noeuds[d.code]).sort((a,b)=>a.code.localeCompare(b.code)).map(d=>`<option value="node_${d.code}" ${f==="node_"+d.code?"selected":""}>${d.code} · ${DEEP.plan.noeuds[d.code].ville} · ${fmt(d.mw,1)} MW</option>`).join("")}</select></label>
+      <p class="sub">${PROJ.filter(p=>!p.mw).length} projets recensés n'ont pas de puissance publiée et ne sont pas dessinés à l'échelle.</p></div>
+    <div class="sect"><p class="lbl">Grands projets non localisables</p><div class="rfacts">${DEEP.tr.non_places.map(n=>`<p><b style="color:var(--ink)">${n.nom}, ${fmt(n.mw)} MW.</b> ${n.raison}</p>`).join("")}</div></div>`;
+  el.querySelectorAll(".site-list button").forEach(b=>b.addEventListener("click",()=>focusOn(b.dataset.id)));
+  el.querySelectorAll("select[data-pick]").forEach(s=>s.addEventListener("change",()=>{ if(s.value) focusOn(s.value); }));
+}
+// motifs hachurés pour ce qui est estimé ou imaginé
+(()=>{ const defs=svg.insert("defs",":first-child");
+  [["hatch","#d6392c"],["hatchp",css("--flash")||"#18a06a"],["hatchk",css("--kimi")||"#6a5ae0"]].forEach(([id,c])=>{
+    const p=defs.append("pattern").attr("id",id).attr("patternUnits","userSpaceOnUse").attr("width",6).attr("height",6).attr("patternTransform","rotate(45)");
+    p.append("rect").attr("width",6).attr("height",6).attr("fill","#fff").attr("fill-opacity",.75); p.append("line").attr("x1",0).attr("y1",0).attr("x2",0).attr("y2",6).attr("stroke",c).attr("stroke-width",3); }); })();
+// infobulle épinglée au clic, fermée par Échap ou un clic dans le vide
+let pinned=false;
+svg.on("click.pin",e=>{ if(e.defaultPrevented) return; if(!tipEl.hidden&&e.target!==svg.node()&&!e.target.closest("g.det .bati")) pinned=true; else { pinned=false; tipEl.hidden=true; } });
+document.addEventListener("keydown",e=>{ if(e.target.closest&&e.target.closest("input,textarea")) return;
+  if(e.key==="Escape"){ pinned=false; tipEl.hidden=true; }
+  if(["1","2","3"].includes(e.key)&&window._setMode) window._setMode(["now","plan","real"][+e.key-1]);
+  if((e.key==="p"||e.key==="P")&&!e.metaKey&&!e.ctrlKey) document.getElementById("sideToggle").click();
+  if(e.key==="ArrowRight"||e.key==="ArrowLeft"){ const bs=[...document.querySelectorAll("#goto button")]; if(!bs.length) return;
+    let i=bs.findIndex(b=>b.getAttribute("aria-pressed")==="true"); i=(i+(e.key==="ArrowRight"?1:-1)+bs.length)%bs.length; bs[i].click(); } });
+fetch("geo.json").then(r=>r.json()).then(g=>{
+  // sens des anneaux : d3-geo attend le sens horaire, on retourne toute géométrie qui couvrirait le globe
+  const fixPoly=poly=>d3.geoArea({type:"Polygon",coordinates:poly})>2*Math.PI ? poly.map(r=>r.slice().reverse()) : poly;
+  const rewind=f=>{ const g=f.geometry; g.coordinates = g.type==="Polygon" ? fixPoly(g.coordinates) : g.coordinates.map(fixPoly); return f; };
+  g.bassins.features.forEach(rewind); g.depts.features.forEach(rewind);
+  G=g; P=g.params;
+  depts=g.depts.features.map(f=>({...f.properties})); PROJ=g.projets.map(p=>({...p})); POP=depts.reduce((a,d)=>a+d.pop,0);
+  ORDER.forEach(b=>{ const B=g.basins[b]; const pd=depts.find(d=>d.code===B.pole); basins[b]={...B, poleNom:pd.ville?pd.ville.nom:pd.nom, poleDep:pd.nom, poleCentre:pd.ville?[pd.ville.lon,pd.ville.lat]:pd.centre}; });
+  const use=document.getElementById("use"); use.value=Math.log10(state.tok);
+  use.addEventListener("input",()=>{state.tok=Math.round(Math.pow(10,+use.value)*10)/10; update();});
+  document.getElementById("presets").addEventListener("click",e=>{const b=e.target.closest("button"); if(!b) return; state.tok=+b.dataset.v; use.value=Math.log10(state.tok); update();});
+  const fs=document.getElementById("fs"); fs.value=state.fs; fs.addEventListener("input",()=>{state.fs=+fs.value; update();});
+  document.querySelectorAll(".rst").forEach(b=>b.addEventListener("click",()=>{ const k=b.dataset.k; state[k]=DEF[k];
+    if(k==="tok") use.value=Math.log10(state.tok); else document.getElementById(k).value=state[k]; update(); }));
+  document.querySelectorAll(".chip-row[data-k]").forEach(row=>row.addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; const k=row.dataset.k; state[k]=(k==="ekimi")?+b.dataset.v:b.dataset.v; update(); }));
+  document.getElementById("rstAll").addEventListener("click",()=>{ Object.assign(state,DEF); use.value=Math.log10(state.tok); ["fs","gen","life"].forEach(k=>document.getElementById(k).value=state[k]); update(); });
+  // onglets
+  const setTab=t=>{ state.tab=t; document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t)); document.querySelectorAll("section.tab").forEach(x=>x.hidden=x.dataset.tab!==t); };
+  document.querySelector(".tabs").addEventListener("click",e=>{const b=e.target.closest("button"); if(b) setTab(b.dataset.tab);});
+  // panneau masquable
+  const st=document.getElementById("sideToggle");
+  st.addEventListener("click",()=>{ const off=document.body.dataset.side!=="off"; document.body.dataset.side=off?"off":"on"; st.setAttribute("aria-expanded",!off); st.textContent=off?"Afficher le panneau":"Masquer le panneau"; });
+  const gen=document.getElementById("gen"); gen.value=state.gen; gen.addEventListener("input",()=>{state.gen=+gen.value; update();});
+  const life=document.getElementById("life"); life.value=state.life; life.addEventListener("input",()=>{state.life=+life.value; update();});
+  ["flash","kimi","train","nuke","villes"].forEach(k=>document.getElementById("L-"+k).addEventListener("change",e=>{state.L[k]=e.target.checked; if(!e.target.checked) parts=parts.filter(p=>p.c!=="--"+k); if(k==="flash"&&!e.target.checked) ripples=[]; update();}));
+  document.querySelector(".bar .seg").addEventListener("click",e=>{const b=e.target.closest("button"); if(!b) return; state.bg=b.dataset.bg; document.querySelectorAll(".bar .seg button").forEach(x=>x.setAttribute("aria-pressed",x===b)); legend(); draw(); drawDeep();});
+  const setMode=m=>{ state.mode=m; document.body.dataset.mode=m; parts=[]; ripples=[]; acc={}; panel(R); scaleLegend();
+    if(m==="real"){ if(state.tab==="reglages"||state.tab==="carte") setTab("chiffres"); } loadDeep(); gotoBar(); realPanel(); drawFoot();
+    document.querySelectorAll(".modes button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.mode===m));
+    document.getElementById("map").setAttribute("aria-label",m==="now"?"Carte de France des projets de data centers recensés en 2026":"Carte de France du réseau public de tokens par bassin hydrographique"); draw(); };
+  window._setMode=setMode;
+  document.querySelector(".modes").addEventListener("click",e=>{const b=e.target.closest("button"); if(b) setMode(b.dataset.mode);});
+  document.getElementById("hour").addEventListener("input",e=>{state.hour=+e.target.value; state.runLeft=0; state.playing=false; setPlayUI(); setClock();});
+  const pb=document.getElementById("play"), ic=document.getElementById("icon");
+  setPlayUI=()=>{pb.setAttribute("aria-label",state.playing?"Mettre en pause":"Jouer une journée de 24 h"); pb.title=state.playing?"Pause":"Jouer une journée"; ic.setAttribute("d",state.playing?"M2 1h3v10H2zM7 1h3v10H7z":"M3 1l8 5-8 5z");};
+  pb.addEventListener("click",()=>{ if(state.playing){ state.playing=false; } else { if(state.runLeft<=1e-6) state.runLeft=24; state.playing=true; } setPlayUI(); }); setPlayUI();
+  document.body.dataset.mode=state.mode; loadDeep(); R=calc(); panel(R); legend(); layout(); setClock(); requestAnimationFrame(tick);
+  new ResizeObserver(()=>layout()).observe(document.getElementById("stage"));
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{draw();});
+  new MutationObserver(()=>draw()).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+}).catch(()=>{document.getElementById("insight").textContent="Impossible de charger les données de la carte.";});
+</script>
+</body>
+</html>
