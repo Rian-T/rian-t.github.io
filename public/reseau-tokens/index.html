@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://data.geopf.fr" crossorigin>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.css">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
 <!DOCTYPE html>
@@ -64,7 +66,6 @@ body[data-mode="now"]{--accent:var(--cap-etr);--accent-soft:var(--now-soft)}
 body:not([data-mode="plan"]) .plan-only{display:none!important}
 body:not([data-mode="now"]) .now-only{display:none!important}
 body:not([data-mode="real"]) .real-only{display:none!important}
-body[data-mode="real"] .not-real{display:none!important}
 button,input,select{font:inherit;color:inherit}
 
 /* Structure générale : bandeau supérieur avec sélecteur de carte, scène à gauche, pupitre à droite */
@@ -162,14 +163,12 @@ h1{
 
 /* Scène cartographique */
 .stage{position:relative;min-width:0;min-height:0;overflow:hidden}
-#map,#fx,#deep,#basemap{position:absolute;inset:0;width:100%;height:100%}
+#map,#fx,#basemap{position:absolute;inset:0;width:100%;height:100%}
 #basemap{visibility:hidden}body.fields #basemap{visibility:visible}
 #basemap .maplibregl-ctrl-attrib{font-size:10px}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #basemap canvas{filter:brightness(.88)}}
 :root[data-theme="dark"] #basemap canvas{filter:brightness(.88)}
-#deep{pointer-events:none}
-#map,#deep{transform-origin:0 0;will-change:transform}
-.dload{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:4px 10px;font-size:12.5px;color:var(--ink2);z-index:5}
+#map{transform-origin:0 0;will-change:transform}
 #fx{pointer-events:none}
 .bar{
   position:absolute;
@@ -814,7 +813,6 @@ body[data-side="off"] .app{grid-template-columns:minmax(0,1fr)}
 body[data-side="off"] aside{display:none}
 /* vue taille réelle */
 .real{position:absolute;inset:0;background:var(--surface);z-index:3}
-body[data-mode="real"] .bar,body[data-mode="real"] .legend,body[data-mode="real"] .zhint,body[data-mode="real"] .scale{display:none!important}
 .real svg{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 .real svg:active{cursor:grabbing}
 .rbar{position:absolute;left:14px;right:14px;top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;pointer-events:none}
@@ -846,7 +844,6 @@ body[data-mode="real"] .bar,body[data-mode="real"] .legend,body[data-mode="real"
 }
 @media (min-width:901px){ .modes{grid-template-columns:repeat(3,minmax(0,1fr))} }
 /* navigation sur la carte */
-body[data-mode="real"] .nav{display:none!important}
 .pick{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:14px 0}.pick label{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;font-size:12px;color:var(--ink2)}.pick select{width:100%;min-width:0;text-overflow:ellipsis;font:inherit;font-size:13px;padding:7px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);max-width:100%}
 .nav{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);max-width:calc(100% - 330px);z-index:4}
 .goto{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;background:var(--panel);border:1px solid var(--line-strong);border-radius:10px;padding:4px}
@@ -866,7 +863,6 @@ body[data-mode="real"] .nav{display:none!important}
 .certain{position:absolute;left:14px;bottom:14px;max-width:280px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:11px;color:var(--ink2);z-index:4}
 .scale{bottom:40px}
 body.deep .legend,body.deep .scale{display:none}
-body[data-mode="real"] .bar,body[data-mode="real"] .scale{display:none}
 body[data-mode="now"] .pill{display:none}
 @media (max-width:900px){ .nav{left:10px;right:10px;transform:none;max-width:none;bottom:10px} .goto{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start} .mscale{bottom:58px;right:10px} .zctl{top:auto;bottom:92px;right:10px} .certain{display:none} }
 /* ===== Passe finale d'interface : cartographie éditoriale, sobre. Aplats, filets fins, peu d'arrondis, pas d'ombres. ===== */
@@ -887,7 +883,6 @@ h1{font-weight:650;font-size:24px;letter-spacing:-.01em}
 .modes button:hover:not([aria-pressed="true"]){background:transparent;color:var(--ink);border-bottom-color:var(--line-strong)}
 .modes button[aria-pressed="true"]{background:transparent;color:var(--ink);border-color:transparent;border-bottom-color:var(--accent)}
 .modes button[aria-pressed="true"] small{color:var(--ink2)}
-body[data-mode="real"] .modes button[aria-pressed="true"]{border-bottom-color:var(--ink)}
 .side-toggle{border-radius:var(--r);background:transparent}
 /* commandes de la carte : petits panneaux plats */
 .pill,.seg,.cg,.goto,.legend,.certain,.scale,.zctl button,.presets button,.site-list button,.tip,.pick select{border-radius:var(--r)}
@@ -975,6 +970,10 @@ body.fields .legend{display:none}
 .cmp-row button#cmpOff{background:transparent;color:var(--ink);border-color:var(--line-strong)}
 .mcalc{display:grid;gap:10px}.mc{padding:10px 12px;border:1px solid var(--line);border-radius:3px}
 .mct{display:flex;justify-content:space-between;gap:8px;margin:0 0 6px}.ml{margin:2px 0;font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.scen{margin:16px 0 6px}.sc{margin:10px 0}.sc.cur .sch b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.sch{display:flex;justify-content:space-between;gap:8px;align-items:baseline;font-size:13.5px}.sch span{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}.sch small{font-weight:400;color:var(--muted)}
+.scb{display:flex;gap:2px;height:10px;margin:4px 0 2px;background:var(--surface2);border-radius:2px;overflow:hidden}.scb i{display:block;height:100%}
+.scs{display:block;font-size:12px;color:var(--muted)}.scl{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--ink2);margin:8px 0 4px}.scl i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 body.nolegend .legend,body.nolegend .cropkey,body.nolegend .certain,body.nolegend .scale{display:none!important}
 #legToggle{font-size:12px}
 #legToggle[aria-pressed="false"]{color:var(--muted)}
@@ -998,7 +997,6 @@ g.foot path{pointer-events:all}g.foot line{pointer-events:none}
 
   <div class="stage" id="stage">
     <div id="basemap" aria-hidden="true"></div>
-    <canvas id="deep" aria-hidden="true"></canvas>
     <svg id="map" role="img" aria-label="Carte de France du réseau public de tokens par bassin hydrographique"></svg>
     <canvas id="fx"></canvas>
     <div class="bar">
@@ -1060,6 +1058,7 @@ g.foot path{pointer-events:all}g.foot line{pointer-events:none}
       <div class="insight" id="insight"></div>
     </div>
 
+    <div class="scen" id="scen"></div>
     <div id="realPanel"></div>
     <div class="folds not-real">
       <details class="fold plan-only">
@@ -1284,7 +1283,7 @@ function panelNow(r){
   document.getElementById("hubsNow").innerHTML=`<tr><th>Bassin</th><th>Projets<br>actifs</th><th>Puissance<br>publiée</th><th>Conso.<br>estimée</th><th>Solde<br>élec.</th></tr>`+
     by.map(x=>`<tr><td>${NAMES[x.b]}</td><td>${x.n}</td><td>${x.m?fmt(x.m)+" MW":"–"}</td><td>${x.m?fmt(x.twh,1)+" TWh":"–"}</td><td class="${x.solde<0?'neg':''}">${x.solde>0?'+':''}${fmt(x.solde,1)} TWh</td></tr>`).join("");
 }
-function panel(r){ try{ modelTab(r); }catch(e){ console.error(e); }
+function panel(r){ try{ modelTab(r); scenChart(r); }catch(e){ console.error(e); }
   panelNow(r);
   document.getElementById("kpis").innerHTML=[
     [fmt(r.twh,r.twh<10?1:0)+" TWh","consommation annuelle",r.twh/P.ELEC_FR_TWH,fmt(r.twh/P.ELEC_FR_TWH*100,1)+" % de la consommation française"],
@@ -1378,9 +1377,9 @@ function initMap(){
 // on ne redessine les vecteurs qu'une fois le geste fini, ou quand l'agrandissement dépasse ×2.
 const stageSel=d3.select("#stage"), svgN=svg.node();
 let Zc=d3.zoomIdentity, cTimer=0, lastDeep=false;
-const OVERLAY=".zctl,.nav,.bar,.legend,.certain,.scale,.tip,.dload,.mscale,#tip,#mscale,button,select,input";
-function liveT(){ syncMap(); const s=Z.k/Zc.k, t=`translate(${Z.x-s*Zc.x}px,${Z.y-s*Zc.y}px) scale(${s})`; svgN.style.transform=t; document.getElementById("deep").style.transform=t; }
-function commitZ(){ clearTimeout(cTimer); cTimer=0; Zc=Z; syncMap(); svgN.style.transform=""; document.getElementById("deep").style.transform="";
+const OVERLAY=".zctl,.nav,.bar,.legend,.certain,.scale,.tip,.mscale,#tip,#mscale,button,select,input";
+function liveT(){ syncMap(); const s=Z.k/Zc.k, t=`translate(${Z.x-s*Zc.x}px,${Z.y-s*Zc.y}px) scale(${s})`; svgN.style.transform=t; }
+function commitZ(){ clearTimeout(cTimer); cTimer=0; Zc=Z; syncMap(); svgN.style.transform="";
   gZ.attr("transform",Z); zsize(); scaleBar(); footLabels(); if(typeof drawCmp==="function"&&CMP.geo) drawCmp(); const dp=Z.k>=DEEPK; if(dp!==lastDeep){ lastDeep=dp; drawFoot(); } drawDeep(); }
 const zoom=d3.zoom().scaleExtent([1,6000]).filter(e=>(!e.touches||e.touches.length>1)&&!e.button&&!(e.target.closest&&e.target.closest(OVERLAY)))
   .on("zoom",e=>{ if(e.sourceEvent&&(e.transform.k!==Z.k||e.transform.x!==Z.x||e.transform.y!==Z.y)&&typeof unpin==="function"&&(pinned||!tipEl.hidden)) unpin(); Z=e.transform; const s=Z.k/Zc.k; if(s>2||s<.5) commitZ(); else { liveT(); clearTimeout(cTimer); cTimer=setTimeout(commitZ,e.sourceEvent?160:60); } })
@@ -1544,6 +1543,26 @@ function setClock(){ const h=Math.floor(state.hour), m=Math.floor((state.hour-h)
   document.getElementById("time").textContent=String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");
   document.getElementById("hour").value=state.hour; document.getElementById("load").textContent="demande "+fmt(load(state.hour)*100)+" % du max"; }
 function update(){ R=calc(); panel(R); draw(); }
+// Comparaison en barres : l'électricité annuelle selon les choix, inférence et fabrication séparées.
+// Repère : un réacteur nucléaire moyen produit 6,3 TWh par an (361,7 TWh pour 57 réacteurs en 2024, RTE).
+const TWH_REACTEUR=361.7/57;
+function scenChart(r){
+  const el=document.getElementById("scen"); if(!el||!PROJ.length) return;
+  const cf=CHIP[state.chip], inf=r.twh-P.TRAIN_MW*8.76/1000, fab=(labs,w)=>labs*E_GEN_TWH*cf*(52.14/w);
+  const priv=PROJ.filter(p=>ACTIVE(p)&&p.mw).reduce((a,p)=>a+p.mw,0)*LF_PRIV*8.76/1000, w=GEN[state.gen][0];
+  const rows=[
+    {nom:"Ce plan",sub:state.labs+(state.labs>1?" labos":" labo")+", "+({"3 semaines":"une génération toutes les 3 semaines","6 semaines":"une génération toutes les 6 semaines","3 mois":"une génération tous les 3 mois","6 mois":"une génération tous les 6 mois","1 an":"une génération par an","2 ans":"une génération tous les 2 ans"})[GEN[state.gen][1].split(",")[0]],inf,fab:fab(state.labs,w),cur:state.mode==="plan"},
+    {nom:"Rythme des labos",sub:"1 labo, une génération toutes les 6 semaines",inf,fab:fab(1,RACE_W)},
+    {nom:"Concurrence",sub:"3 labos au rythme des labos",inf,fab:fab(3,RACE_W)},
+    {nom:"Sans plan",sub:"projets privés recensés en 2026, à 70 % de charge",priv,cur:state.mode==="now"}];
+  const mx=d3.max(rows,x=>x.priv||x.inf+x.fab), pc=v=>Math.max(.4,v/mx*100);
+  el.innerHTML=`<p class="lbl">Électricité par an selon les choix</p>`+rows.map(x=>{ const t=x.priv||x.inf+x.fab;
+    return `<div class="sc${x.cur?" cur":""}"><div class="sch"><b>${x.nom}</b><span>${fmt(t,0)} TWh <small>≈ ${fmt(t/TWH_REACTEUR,1)} réacteurs</small></span></div>
+      <div class="scb" role="img" aria-label="${x.nom} : ${fmt(t,0)} TWh">${x.priv?`<i style="width:${pc(x.priv)}%;background:var(--cap-etr)"></i>`:`<i style="width:${pc(x.inf)}%;background:var(--kimi)"></i><i style="width:${pc(x.fab)}%;background:var(--train)"></i>`}</div>
+      <small class="scs">${x.sub}</small></div>`; }).join("")+
+    `<div class="scl"><span><i style="background:var(--kimi)"></i>Répondre aux usagers</span><span><i style="background:var(--train)"></i>Fabriquer les modèles</span><span><i style="background:var(--cap-etr)"></i>Projets privés</span></div>
+    <p class="scs">Un réacteur nucléaire moyen produit ${fmt(TWH_REACTEUR,1)} TWh par an (RTE 2024). Les projets privés servent surtout des usagers hors de France.</p>`;
+}
 // Onglet Modèle : la chaîne de calcul, avec les valeurs du moment et la solidité de chaque hypothèse
 function modelTab(r){
   const el=document.getElementById("modChain"); if(!el) return;
@@ -1634,15 +1653,14 @@ const CROPF={"Blé tendre":"cer","Orge":"cer","Autres céréales":"cer","Riz":"c
   "Prairies permanentes":"pra","Prairies temporaires":"pra","Fourrage":"pra","Estives et landes":"pra"};
 const CROPC={cer:["#d6c28c","Céréales"],mai:["#e3cf9c","Maïs"],ole:["#d1a75a","Oléagineux"],pra:["#9db48a","Prairies et fourrage"],aut:["#bdb09d","Autres cultures"]};
 const cropOf=c=>CROPF[c]||"aut";
-const DEEP={plan:null,tr:null,index:null,det:{},loading:{},ver:0,focus:null};
+const DEEP={plan:null,tr:null,loading:{},ver:0,focus:null};
 const merc2ll=p=>[p[0]/6378137*180/Math.PI,(2*Math.atan(Math.exp(p[1]/6378137))-Math.PI/2)*180/Math.PI];
-const gDet=gZ.insert("g",()=>gH.node()), gFoot=gZ.insert("g",()=>gNodes.node()).attr("class","foot"), gRep=gZ.append("g");
-let deepVer=-1;
+const gFoot=gZ.insert("g",()=>gNodes.node()).attr("class","foot"), gRep=gZ.append("g");
 function loadDeep(){
   if(DEEP.plan||DEEP.loading.base) return;
   DEEP.loading.base=true;
-  Promise.all(["det/plan_sites.json","det/index.json","tr/taille_reelle.json"].map(u=>fetch(u).then(r=>r.json())))
-    .then(([p,i,t])=>{ DEEP.plan=p; DEEP.index=i; DEEP.tr=t; gotoBar(); realPanel(); drawFoot(); drawDeep(); })
+  Promise.all(["det/plan_sites.json","tr/taille_reelle.json"].map(u=>fetch(u).then(r=>r.json())))
+    .then(([p,t])=>{ DEEP.plan=p; DEEP.tr=t; gotoBar(); realPanel(); drawFoot(); drawDeep(); })
     .catch(()=>{ DEEP.loading.base=false; });
 }
 // chemin plan projeté : pas de problème de sens des anneaux, et rapide
@@ -1657,101 +1675,17 @@ const ringPath=r=>pth({type:"Polygon",coordinates:[r]});
 // rectangle de w × h mètres centré sur (lon, lat), tourné de ang degrés
 function rect(lon,lat,w,h,ang){ const a=ang*Math.PI/180, c=Math.cos(a), s_=Math.sin(a), kx=111320*Math.cos(lat*Math.PI/180), ky=110540;
   return [[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2],[-w/2,-h/2]].map(([x,y])=>[lon+(x*c-y*s_)/kx, lat+(x*s_+y*c)/ky]); }
-function viewBBox(){ const a=proj.invert(Z.invert([0,0])), b=proj.invert(Z.invert([W,H])); return [Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])]; }
-const inter=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
-// Détails dessinés sur un canevas sous la carte SVG : un appel de dessin par couche et par zone, au lieu de dizaines de milliers d'éléments SVG.
-const deepC=document.getElementById("deep"), dctx=deepC.getContext("2d"), hctx=document.createElement("canvas").getContext("2d");
-const ROADW=[0,2.6,2,1.4,1,.7];
-// Grille de 6 × 6 cellules par zone : on ne dessine que les cellules visibles. Bâti et petites routes seulement de près.
-function sbbox(sp,b){ const m=sp.match(/-?\d+\.?\d*/g); if(m) for(let i=0;i<m.length;i+=2){ const x=+m[i], y=+m[i+1]; if(x<b[0])b[0]=x; if(x>b[2])b[2]=x; if(y<b[1])b[1]=y; if(y>b[3])b[3]=y; } return b; }
-function buildDet(id,d){
-  const ib=DEEP.index.find(x=>x.id===id).bbox, q1=proj([ib[0],ib[1]]), q2=proj([ib[2],ib[3]]);
-  const bb=[Math.min(q1[0],q2[0]),Math.min(q1[1],q2[1]),Math.max(q1[0],q2[0]),Math.max(q1[1],q2[1])], N=6;
-  const cells=[]; for(let i=0;i<N*N;i++) cells.push({b:[1e9,1e9,-1e9,-1e9],eau:[],champs:{},zones:[],bati:[],roads:[[],[],[],[],[],[]],chaleur:[]});
-  const put=(sp,f)=>{ if(!sp) return; const m=sp.match(/^M(-?[\d.]+),(-?[\d.]+)/); if(!m) return;
-    const cx=Math.max(0,Math.min(N-1,Math.floor((+m[1]-bb[0])/(bb[2]-bb[0])*N))), cy=Math.max(0,Math.min(N-1,Math.floor((+m[2]-bb[1])/(bb[3]-bb[1])*N)));
-    const c=cells[cy*N+cx]; sbbox(sp,c.b); f(c,sp); };
-  d.eau.forEach(g=>put(pth(g),(c,sp)=>c.eau.push(sp)));
-  d.champs.forEach(x=>{ const col=CROPC[cropOf(x.c)][0]; put(pth(x.g),(c,sp)=>(c.champs[col]=c.champs[col]||[]).push(sp)); });
-  d.zones.forEach(x=>put(pth(x.g),(c,sp)=>c.zones.push(sp)));
-  d.bati.forEach(g=>put(pth(g),(c,sp)=>c.bati.push(sp)));
-  d.routes.forEach(x=>put(pth(x.g),(c,sp)=>c.roads[x.i]&&c.roads[x.i].push(sp)));
-  d.chaleur.forEach(x=>put(pth(x.g),(c,sp)=>c.chaleur.push(sp)));
-  const P=a=>a.length?new Path2D(a.join("")):null;
-  const out=cells.filter(c=>c.b[0]<1e9).map(c=>({b:c.b,eau:P(c.eau),champs:Object.entries(c.champs).map(([col,a])=>[col,P(a)]),zones:P(c.zones),bati:P(c.bati),roads:c.roads.map(P),chaleur:P(c.chaleur)}));
-  const hit=[]; const addHit=(g,html,kind)=>{ const sp=pth(g); if(!sp) return; hit.push({b:sbbox(sp,[1e9,1e9,-1e9,-1e9]),p:new Path2D(sp),html,kind}); };
-  d.chaleur.forEach(x=>addHit(x.g,`<b>${x.n}</b><span style="color:var(--ink2)">Réseau de chaleur (France Chaleur Urbaine)</span>`,"l"));
-  d.zones.forEach(x=>addHit(x.g,`<b>${x.n||"Zone d'activités"}</b><span style="color:var(--ink2)">Zone d'activités (BD TOPO)</span>`,"a"));
-  d.champs.forEach(x=>addHit(x.g,`<b>${x.c}</b><span style="color:var(--ink2)">Parcelle déclarée à la PAC</span>`,"a"));
-  return {bb,cells:out,hit};
-}
-function viewXY(){ const a=Z.invert([0,0]), b=Z.invert([W,H]); return [a[0],a[1],b[0],b[1]]; }
-// Champs de toute la France (RPG 2025, IGN), seulement quand on se rapproche :
-// une image d'ensemble à 300 m par pixel, puis des dalles à 52 m par pixel, chargées à la demande et oubliées hors de l'écran.
-const RPGK=6, RPGK1=9;
+// Champs PAC du fond IGN : visibles à partir du zoom région.
+const RPGK=6;
 { const ck=document.createElement("div"); ck.className="cropkey"; ck.setAttribute("aria-label","Légende des champs");
   ck.innerHTML=[["#fdff8f","🌾 Blé, orge, céréales"],["#00fc03","🌽 Maïs"],["#ffecb2","🌼 Colza, 🌻 tournesol"],["#bfff60","🐄 Prairies"],["#de01e4","🍇 Vignes"],["#008081","🌱 Betteraves, cultures industrielles"]].map(([c,l])=>`<span><i style="background:${c};filter:saturate(.55)"></i>${l}</span>`).join("")+`<small>Champs déclarés à la PAC en 2025 et Plan IGN (Géoplateforme). En trait plein les périmètres officiels, en hachures et tirets les bâtiments estimés et les sites imaginés du plan.</small>`;
   document.getElementById("stage").appendChild(ck); }
-const RPG={i:[null,null],img:{},use:[],ver:-1,fr:null,loading:false};
 const fieldsOn=()=>Z.k>=RPGK&&state.bg==="bassin";
-function loadRPG(){ if(RPG.loading) return; RPG.loading=true;
-  Promise.all(["rpg0/index.json","rpg1/index.json"].map(u=>fetch(u).then(r=>r.json()))).then(([a,b])=>{ RPG.i=[a,b]; a.chunks.forEach(c=>rpgImg(c.f)); paintDeep(); }).catch(()=>{ RPG.loading=false; }); }
-function rpgImg(f){ let o=RPG.img[f];
-  if(!o){ o=RPG.img[f]={im:new Image(),ok:false}; o.im.onload=()=>{ o.ok=true; if(!zoomBusy()) paintDeep(); }; o.im.src=f; }
-  if(f.startsWith("rpg1/")){ RPG.use=RPG.use.filter(x=>x!==f); RPG.use.push(f);
-    while(RPG.use.length>20){ const old=RPG.use.shift(); delete RPG.img[old]; } }
-  return o; }
-function paintRPG(k,v){
-  const L=k>=RPGK1&&RPG.i[1]?RPG.i[1]:RPG.i[0]; if(!L) return;
-  const s=proj.scale(), [tx,ty]=proj.translate();
-  // pas de double dessin là où les parcelles vectorielles sont chargées
-  dctx.save(); const cl=new Path2D(); cl.rect(v[0]-1e4,v[1]-1e4,2e4,2e4);
-  if(k>=DEEPK) Object.values(DEEP.cv).forEach(c=>cl.rect(c.bb[0],c.bb[3],c.bb[2]-c.bb[0],c.bb[1]-c.bb[3]));
-  dctx.clip(cl,"evenodd");
-  dctx.imageSmoothingEnabled=true; dctx.imageSmoothingQuality="high"; dctx.globalAlpha=.85;
-  const fall=L===RPG.i[1]&&RPG.i[0];
-  L.chunks.forEach(c=>{ const x=tx+s*c.x, y=ty-s*c.y, w=s*c.w, h=s*c.h;
-    if(x>v[2]||x+w<v[0]||y>v[3]||y+h<v[1]) return;
-    const o=rpgImg(c.f);
-    if(o.ok) dctx.drawImage(o.im,x,y,w,h);
-    else if(fall){ fall.chunks.forEach(c0=>{ const o0=RPG.img[c0.f]; if(o0&&o0.ok){ dctx.save(); dctx.beginPath(); dctx.rect(x,y,w,h); dctx.clip(); dctx.drawImage(o0.im,tx+s*c0.x,ty-s*c0.y,s*c0.w,s*c0.h); dctx.restore(); } }); }
-  });
-  dctx.restore(); dctx.globalAlpha=1;
-}
-function paintDeep(){
-  const dpr=Math.min(1.5,window.devicePixelRatio||1), w=Math.round(W*dpr), h=Math.round(H*dpr);
-  if(deepC.width!==w||deepC.height!==h){ deepC.width=w; deepC.height=h; }
-  dctx.setTransform(1,0,0,1,0,0); dctx.clearRect(0,0,w,h);
-  return; // le fond de carte est désormais rendu par MapLibre
-  const k=Z.k, v=viewXY(), cs={ink:css("--ink"),ink2:css("--ink2"),water:css("--water")||"#9cc3e0",heat:css("--heat")};
-  dctx.setTransform(dpr*k,0,0,dpr*k,dpr*Z.x,dpr*Z.y); dctx.lineJoin="round"; dctx.lineCap="round";
-  // sol de la France, puis les champs déclarés à la PAC sur tout le territoire (images pré-calculées)
-  if(RPG.ver!==DEEP.ver){ RPG.ver=DEEP.ver; RPG.fr=new Path2D(G.depts.features.map(pth).join("")); }
-  dctx.fillStyle=css("--land")||css("--panel"); dctx.fill(RPG.fr);
-  paintRPG(k,v);
-  if(k<DEEPK) return;
-  const iv=c=>c.b[0]<v[2]&&c.b[2]>v[0]&&c.b[1]<v[3]&&c.b[3]>v[1];
-  const areas=Object.values(DEEP.cv).filter(c=>iv({b:c.bb})), vis=areas.flatMap(c=>c.cells.filter(iv)), near=k>=45;
-  // limite de la zone détaillée : au-delà, pas de données téléchargées
-  areas.forEach(c=>{ dctx.globalAlpha=.5; dctx.strokeStyle=cs.ink2; dctx.lineWidth=1/k; dctx.setLineDash([2/k,4/k]); dctx.strokeRect(c.bb[0],c.bb[1],c.bb[2]-c.bb[0],c.bb[3]-c.bb[1]); dctx.setLineDash([]); });
-  dctx.globalAlpha=.75; dctx.fillStyle=cs.water; vis.forEach(c=>c.eau&&dctx.fill(c.eau));
-  vis.forEach(c=>c.champs.forEach(([col,p])=>{ dctx.globalAlpha=.62; dctx.fillStyle=col; dctx.fill(p); dctx.globalAlpha=1; dctx.strokeStyle=col; dctx.lineWidth=.6/k; dctx.stroke(p); }));
-  dctx.strokeStyle=cs.ink2; dctx.fillStyle=cs.ink2; dctx.lineWidth=.8/k; dctx.setLineDash([3/k,3/k]);
-  vis.forEach(c=>{ if(!c.zones) return; dctx.globalAlpha=.06; dctx.fill(c.zones); dctx.globalAlpha=1; dctx.stroke(c.zones); }); dctx.setLineDash([]);
-  if(near){ dctx.globalAlpha=.42; dctx.fillStyle=cs.ink2; vis.forEach(c=>c.bati&&dctx.fill(c.bati)); }
-  for(let i=1;i<=5;i++){ if(!near&&i>=4) continue; dctx.globalAlpha=i<=2?.7:.5; dctx.strokeStyle=i<=2?cs.ink:cs.ink2; dctx.lineWidth=ROADW[i]/k; vis.forEach(c=>c.roads[i]&&dctx.stroke(c.roads[i])); }
-  dctx.globalAlpha=1; dctx.strokeStyle=cs.heat; dctx.lineWidth=2/k; dctx.setLineDash([5/k,3/k]); vis.forEach(c=>c.chaleur&&dctx.stroke(c.chaleur)); dctx.setLineDash([]);
-  dctx.globalAlpha=1;
-}
-DEEP.cv={};
-const dLoad=Object.assign(document.createElement("div"),{className:"dload",textContent:"Chargement des détails…",hidden:true}); document.getElementById("stage").appendChild(dLoad);
-const setLoad=()=>{ dLoad.hidden=!Object.keys(DEEP.loading).some(id=>id!=="base"&&DEEP.loading[id]&&!DEEP.det[id]); };
 let fillsHidden=false;
 function drawDeep(){
   const deep=Z.k>=DEEPK, fo=fieldsOn(); document.body.classList.toggle("deep",deep); document.body.classList.toggle("fields",fo);
   if(fo!==fillsHidden){ fillsHidden=fo; gB.attr("display",fo?"none":null); gD.selectAll("path").style("fill-opacity",fo?0:null).style("pointer-events",fo?"none":null); }
-  document.getElementById("certain").hidden=Z.k<SITEK||fieldsOn();
-  paintDeep();
+  document.getElementById("certain").hidden=Z.k<SITEK||fo;
 }
 // Survol d'un champ : instantané, comme dans les applis de carte. Les parcelles sont des tuiles vectorielles (RPG 2025, IGN)
 // déjà chargées par le navigateur ; on lit l'entité sous la souris (queryRenderedFeatures) et on la surligne (feature-state).
@@ -1916,7 +1850,7 @@ function realPanel(){
 // Poser un site à l'échelle sur une ville : on déplace sa forme en gardant ses distances au sol (la projection Mercator étire avec la latitude, on corrige).
 const CMP={id:null,ville:"Paris",geo:null}, gCmp=gZ.append("g").attr("class","cmpg").style("pointer-events","none");
 { const dl=document.createElement("datalist"); dl.id="cmpVilles"; document.body.appendChild(dl);
-  fetch("geo.json").then(r=>r.json()).then(g=>{ dl.innerHTML=g.villes.slice().sort((a,b)=>b.pop-a.pop).map(v=>`<option value="${v.nom}">`).join(""); }).catch(()=>{}); }
+  const fill=()=>{ if(!G){ setTimeout(fill,300); return; } dl.innerHTML=G.villes.slice().sort((a,b)=>b.pop-a.pop).map(v=>`<option value="${v.nom}">`).join(""); }; fill(); }
 function cmpShapes(id){
   if(id.startsWith("prive_")){ const S=DEEP.tr.sites.find(x=>"prive_"+x.id===id); return {nom:S.nom+" ("+S.lieu.split(/[,(]/)[0].trim()+")",ha:S.zone_ha,rings:[S.zone_merc.map(merc2ll)],mods:S.modules.map(m=>m.map(merc2ll))}; }
   if(id.startsWith("proj_")){ const p=PROJ[+id.slice(5)], A=p.mw*200; return {nom:p.nom+" ("+p.commune+")",ha:A/1e4,rings:[rect(p.lon,p.lat,Math.sqrt(2*A),Math.sqrt(A/2),0)],mods:[]}; }
