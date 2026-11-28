@@ -974,6 +974,7 @@ body.fields .legend{display:none}
 .sch{display:flex;justify-content:space-between;gap:8px;align-items:baseline;font-size:13.5px}.sch span{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}.sch small{font-weight:400;color:var(--muted)}
 .scb{display:flex;gap:2px;height:10px;margin:4px 0 2px;background:var(--surface2);border-radius:2px;overflow:hidden}.scb i{display:block;height:100%}
 .scs{display:block;font-size:12px;color:var(--muted)}.scl{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--ink2);margin:8px 0 4px}.scl i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+#map.flying{opacity:0;transition:opacity .15s}#map{transition:opacity .2s}
 body.nolegend .legend,body.nolegend .cropkey,body.nolegend .certain,body.nolegend .scale{display:none!important}
 #legToggle{font-size:12px}
 #legToggle[aria-pressed="false"]{color:var(--muted)}
@@ -1366,7 +1367,7 @@ function initMap(){
         filter:[">=",["to-number",["get","surf_parc"]],ha],layout:{"icon-image":["concat","emo-",["get","code_group"]],"icon-size":.55,"icon-allow-overlap":false,"icon-padding":36,"symbol-placement":"point",visibility:document.body.classList.contains("nolegend")?"none":"visible"}})),
       {id:"rpg-hl",type:"line",source:"rpgv","source-layer":"parcelles_graphiques_tms",minzoom:11,paint:{"line-color":"#1c1b19","line-width":["case",["boolean",["feature-state","hover"],false],2.4,0]}});
     st.layers.forEach(l=>{ if(String(l["source-layer"]||"").startsWith("toponyme")) l.minzoom=Math.max(l.minzoom||0,10); });
-    bmap=new maplibregl.Map({container:"basemap",style:st,interactive:false,attributionControl:{compact:true},fadeDuration:0,renderWorldCopies:false,maxZoom:19});
+    bmap=new maplibregl.Map({container:"basemap",style:st,interactive:false,pixelRatio:Math.min(2,window.devicePixelRatio||1),maxTileCacheSize:400,attributionControl:{compact:true},fadeDuration:0,renderWorldCopies:false,maxZoom:19});
     bmap.on("styleimagemissing",e=>{ const g=+String(e.id).replace("emo-",""), em=RPG_EMO[g]; if(!em||bmap.hasImage(e.id)) return;
       const c=document.createElement("canvas"); c.width=c.height=48; const x=c.getContext("2d"); x.font="36px 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText(em,24,27);
       bmap.addImage(e.id,x.getImageData(0,0,48,48),{pixelRatio:1}); });
@@ -1382,8 +1383,13 @@ function liveT(){ syncMap(); const s=Z.k/Zc.k, t=`translate(${Z.x-s*Zc.x}px,${Z.
 function commitZ(){ clearTimeout(cTimer); cTimer=0; Zc=Z; syncMap(); svgN.style.transform="";
   gZ.attr("transform",Z); zsize(); scaleBar(); footLabels(); if(typeof drawCmp==="function"&&CMP.geo) drawCmp(); const dp=Z.k>=DEEPK; if(dp!==lastDeep){ lastDeep=dp; drawFoot(); } drawDeep(); }
 const zoom=d3.zoom().scaleExtent([1,6000]).filter(e=>(!e.touches||e.touches.length>1)&&!e.button&&!(e.target.closest&&e.target.closest(OVERLAY)))
-  .on("zoom",e=>{ if(e.sourceEvent&&(e.transform.k!==Z.k||e.transform.x!==Z.x||e.transform.y!==Z.y)&&typeof unpin==="function"&&(pinned||!tipEl.hidden)) unpin(); Z=e.transform; const s=Z.k/Zc.k; if(s>2||s<.5) commitZ(); else { liveT(); clearTimeout(cTimer); cTimer=setTimeout(commitZ,e.sourceEvent?160:60); } })
-  .on("end",()=>{ clearTimeout(cTimer); cTimer=setTimeout(commitZ,90); });
+  .on("start",e=>{ flying=!e.sourceEvent; })
+  .on("zoom",e=>{ if(e.sourceEvent&&(e.transform.k!==Z.k||e.transform.x!==Z.x||e.transform.y!==Z.y)&&typeof unpin==="function"&&(pinned||!tipEl.hidden)) unpin(); Z=e.transform; const s=Z.k/Zc.k;
+    // vol programmé (« Aller à ») : seul le fond de carte suit, la couche SVG est masquée puis redessinée une fois à l'arrivée
+    if(flying&&(s>2||s<.5)){ if(!svgN.classList.contains("flying")) svgN.classList.add("flying"); syncMap(); return; }
+    if(s>2||s<.5) commitZ(); else { liveT(); clearTimeout(cTimer); cTimer=setTimeout(commitZ,e.sourceEvent?160:60); } })
+  .on("end",()=>{ clearTimeout(cTimer); if(flying){ flying=false; commitZ(); svgN.classList.remove("flying"); return; } cTimer=setTimeout(commitZ,90); });
+let flying=false;
 const zoomBusy=()=>Zc!==Z;
 stageSel.call(zoom).on("dblclick.zoom",null).on("dblclick",e=>{ if(e.target.closest&&e.target.closest(OVERLAY)) return; const [x,y]=d3.pointer(e,stageSel.node()); stageSel.transition().duration(350).call(zoom.scaleBy,2,[x,y]);});
 stageSel.style("touch-action","pan-x pan-y");
@@ -1536,6 +1542,7 @@ function frame(dt){
 let last=performance.now();
 function tick(now){ const dt=Math.min(.05,(now-last)/1000); last=now;
   if(state.playing){ const s=Math.min(dt*0.8,state.runLeft); state.hour=(state.hour+s)%24; state.runLeft-=s; setClock(); if(state.runLeft<=1e-6){ state.playing=false; setPlayUI(); } }
+  if(flying||zoomBusy()){ requestAnimationFrame(tick); return; }
   if(!reduce&&R&&R.unit) spawn(dt);
   frame(reduce?0:dt); requestAnimationFrame(tick); }
 let setPlayUI=()=>{};
