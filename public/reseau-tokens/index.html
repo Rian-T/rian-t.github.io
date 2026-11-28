@@ -167,8 +167,8 @@ h1{
 #map,#fx,#deep,#basemap{position:absolute;inset:0;width:100%;height:100%}
 #basemap{visibility:hidden}body.fields #basemap{visibility:visible}
 #basemap .maplibregl-ctrl-attrib{font-size:10px}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #basemap canvas{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}}
-:root[data-theme="dark"] #basemap canvas{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #basemap canvas{filter:brightness(.88)}}
+:root[data-theme="dark"] #basemap canvas{filter:brightness(.88)}
 #deep{pointer-events:none}
 #map,#deep{transform-origin:0 0;will-change:transform}
 .dload{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:4px 10px;font-size:12.5px;color:var(--ink2);z-index:5}
@@ -954,6 +954,9 @@ body.fields .legend{display:none}
 @media (max-width:900px){.cropkey{top:auto;bottom:14px;left:8px;max-width:calc(100% - 70px)}.cropkey small{display:none}}
 
 .touchhint{position:absolute;inset:auto 0 45% 0;margin:auto;width:max-content;max-width:80%;background:var(--ink);color:var(--bg);padding:8px 12px;border-radius:3px;font-size:13px;z-index:6;pointer-events:none}
+.tip.pinned{pointer-events:auto;padding-right:30px}
+.tipx{position:absolute;top:4px;right:4px;width:24px;height:24px;border:0;background:transparent;color:var(--ink2);font-size:18px;line-height:1;cursor:pointer;border-radius:3px}
+.tipx:hover{background:var(--surface2);color:var(--ink)}
 body.nolegend .legend,body.nolegend .cropkey,body.nolegend .certain,body.nolegend .scale{display:none!important}
 #legToggle{font-size:12px}
 #legToggle[aria-pressed="false"]{color:var(--muted)}
@@ -1312,6 +1315,9 @@ const EXITS={marche:[[4.9,52.4],[-0.1,51.5],[4.35,50.85]],cloud:[[-9,47.5],[-0.1
 // Fond de carte : Plan IGN vectoriel (Géoplateforme) et champs déclarés à la PAC 2025 (RPG, IGN), rendus en WebGL par MapLibre.
 // La carte d3 garde la main sur le zoom ; MapLibre suit la même caméra.
 let bmap=null;
+const RPG_COL={1:[253,255,143],2:[0,252,3],3:[240,255,98],4:[218,235,0],5:[255,236,178],6:[255,255,0],7:[253,193,1],8:[240,179,0],9:[188,146,0],10:[98,71,0],11:[240,240,240],12:[176,176,176],13:[208,208,208],14:[143,181,254],15:[255,160,125],16:[160,199,93],17:[181,229,109],18:[191,255,96],19:[224,255,179],20:[254,0,0],21:[222,1,228],22:[0,128,1],23:[159,166,0],24:[0,128,129],25:[254,161,206],26:[0,0,255],27:[0,181,88],28:[129,0,127]};
+const RPG_EMO={1:"🌾",2:"🌽",3:"🌾",4:"🌾",5:"🌼",6:"🌻",7:"🌼",8:"🫛",9:"🧵",15:"🫘",16:"🐄",17:"🐑",18:"🐄",19:"🐄",20:"🍎",21:"🍇",22:"🌰",23:"🫒",24:"🌱",25:"🥕",27:"🍑",14:"🍚"};
+function desat(c,s){ const l=.299*c[0]+.587*c[1]+.114*c[2]; return "rgb("+c.map(v=>Math.round(v+(l-v)*s)).join(",")+")"; }
 function syncMap(){ if(!bmap||!proj) return; const c=proj.invert(Z.invert([W/2,H/2])), z=Math.log2(Z.k*proj.scale()*2*Math.PI/512);
   bmap.jumpTo({center:c,zoom:z}); }
 function initMap(){
@@ -1321,9 +1327,20 @@ function initMap(){
       tiles:["https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=LANDUSE.AGRICULTURE2025&STYLE=normal&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=image/png"]};
     st.sources.plan_ign.attribution="Plan IGN © IGN";
     const i=st.layers.findIndex(l=>l["source-layer"]==="bati_surf"||l["source-layer"]==="bati_zai"||String(l["source-layer"]||"").startsWith("routier"));
-    st.layers.splice(i<0?st.layers.length:i,0,{id:"rpg",type:"raster",source:"rpg",paint:{"raster-opacity":.72,"raster-saturation":-.45,"raster-fade-duration":0}});
+    st.sources.rpgv={type:"vector",minzoom:11,maxzoom:16,promoteId:{parcelles_graphiques_tms:"fid"},attribution:"RPG 2025 © IGN",tiles:["https://data.geopf.fr/tms/1.0.0/RPG-2025-TMS/{z}/{x}/{y}.pbf"]};
+    const col=["match",["to-number",["get","code_group"]]]; Object.entries(RPG_COL).forEach(([g,c])=>col.push(+g,desat(c,.45))); col.push(desat([129,0,127],.45));
+    st.layers.splice(i<0?st.layers.length:i,0,
+      {id:"rpg",type:"raster",source:"rpg",maxzoom:11,paint:{"raster-opacity":.72,"raster-saturation":-.45,"raster-fade-duration":0}},
+      {id:"rpg-fill",type:"fill",source:"rpgv","source-layer":"parcelles_graphiques_tms",minzoom:11,paint:{"fill-color":col,"fill-opacity":["case",["boolean",["feature-state","hover"],false],.95,.72]}},
+      {id:"rpg-line",type:"line",source:"rpgv","source-layer":"parcelles_graphiques_tms",minzoom:13,paint:{"line-color":"#ffffff","line-opacity":.55,"line-width":.6}},
+      ...[[14,15,6],[15,16,1.5],[16,24,.4]].map(([z0,z1,ha])=>({id:"rpg-emo-"+z0,type:"symbol",source:"rpgv","source-layer":"parcelles_graphiques_tms",minzoom:z0,maxzoom:z1,
+        filter:[">=",["to-number",["get","surf_parc"]],ha],layout:{"icon-image":["concat","emo-",["get","code_group"]],"icon-size":.55,"icon-allow-overlap":false,"icon-padding":36,"symbol-placement":"point",visibility:document.body.classList.contains("nolegend")?"none":"visible"}})),
+      {id:"rpg-hl",type:"line",source:"rpgv","source-layer":"parcelles_graphiques_tms",minzoom:11,paint:{"line-color":"#1c1b19","line-width":["case",["boolean",["feature-state","hover"],false],2.4,0]}});
     st.layers.forEach(l=>{ if(String(l["source-layer"]||"").startsWith("toponyme")) l.minzoom=Math.max(l.minzoom||0,10); });
     bmap=new maplibregl.Map({container:"basemap",style:st,interactive:false,attributionControl:{compact:true},fadeDuration:0,renderWorldCopies:false,maxZoom:19});
+    bmap.on("styleimagemissing",e=>{ const g=+String(e.id).replace("emo-",""), em=RPG_EMO[g]; if(!em||bmap.hasImage(e.id)) return;
+      const c=document.createElement("canvas"); c.width=c.height=48; const x=c.getContext("2d"); x.font="36px 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText(em,24,27);
+      bmap.addImage(e.id,x.getImageData(0,0,48,48),{pixelRatio:1}); });
     bmap.on("load",syncMap); syncMap();
   }).catch(()=>{});
 }
@@ -1336,7 +1353,7 @@ function liveT(){ syncMap(); const s=Z.k/Zc.k, t=`translate(${Z.x-s*Zc.x}px,${Z.
 function commitZ(){ clearTimeout(cTimer); cTimer=0; Zc=Z; syncMap(); svgN.style.transform=""; document.getElementById("deep").style.transform="";
   gZ.attr("transform",Z); zsize(); scaleBar(); footLabels(); const dp=Z.k>=DEEPK; if(dp!==lastDeep){ lastDeep=dp; drawFoot(); } drawDeep(); }
 const zoom=d3.zoom().scaleExtent([1,6000]).filter(e=>(!e.touches||e.touches.length>1)&&!e.button&&!(e.target.closest&&e.target.closest(OVERLAY)))
-  .on("zoom",e=>{ Z=e.transform; const s=Z.k/Zc.k; if(s>2||s<.5) commitZ(); else { liveT(); clearTimeout(cTimer); cTimer=setTimeout(commitZ,e.sourceEvent?160:60); } })
+  .on("zoom",e=>{ if(e.sourceEvent&&(e.transform.k!==Z.k||e.transform.x!==Z.x||e.transform.y!==Z.y)&&typeof unpin==="function"&&(pinned||!tipEl.hidden)) unpin(); Z=e.transform; const s=Z.k/Zc.k; if(s>2||s<.5) commitZ(); else { liveT(); clearTimeout(cTimer); cTimer=setTimeout(commitZ,e.sourceEvent?160:60); } })
   .on("end",()=>{ clearTimeout(cTimer); cTimer=setTimeout(commitZ,90); });
 const zoomBusy=()=>Zc!==Z;
 stageSel.call(zoom).on("dblclick.zoom",null).on("dblclick",e=>{ if(e.target.closest&&e.target.closest(OVERLAY)) return; const [x,y]=d3.pointer(e,stageSel.node()); stageSel.transition().duration(350).call(zoom.scaleBy,2,[x,y]);});
@@ -1566,7 +1583,7 @@ function viewXY(){ const a=Z.invert([0,0]), b=Z.invert([W,H]); return [a[0],a[1]
 // une image d'ensemble à 300 m par pixel, puis des dalles à 52 m par pixel, chargées à la demande et oubliées hors de l'écran.
 const RPGK=6, RPGK1=9;
 { const ck=document.createElement("div"); ck.className="cropkey"; ck.setAttribute("aria-label","Légende des champs");
-  ck.innerHTML=[["#fdff8f","Blé, orge, céréales"],["#00fc03","Maïs"],["#ffecb2","Colza, tournesol"],["#bfff60","Prairies"],["#de01e4","Vignes"],["#008081","Betteraves, cultures industrielles"]].map(([c,l])=>`<span><i style="background:${c};filter:saturate(.55)"></i>${l}</span>`).join("")+`<small>Champs déclarés à la PAC en 2025 et Plan IGN (Géoplateforme). En trait plein les périmètres officiels, en hachures et tirets les bâtiments estimés et les sites imaginés du plan.</small>`;
+  ck.innerHTML=[["#fdff8f","🌾 Blé, orge, céréales"],["#00fc03","🌽 Maïs"],["#ffecb2","🌼 Colza, 🌻 tournesol"],["#bfff60","🐄 Prairies"],["#de01e4","🍇 Vignes"],["#008081","🌱 Betteraves, cultures industrielles"]].map(([c,l])=>`<span><i style="background:${c};filter:saturate(.55)"></i>${l}</span>`).join("")+`<small>Champs déclarés à la PAC en 2025 et Plan IGN (Géoplateforme). En trait plein les périmètres officiels, en hachures et tirets les bâtiments estimés et les sites imaginés du plan.</small>`;
   document.getElementById("stage").appendChild(ck); }
 const RPG={i:[null,null],img:{},use:[],ver:-1,fr:null,loading:false};
 const fieldsOn=()=>Z.k>=RPGK&&state.bg==="bassin";
@@ -1629,32 +1646,28 @@ function drawDeep(){
   document.getElementById("certain").hidden=Z.k<SITEK||fieldsOn();
   paintDeep();
 }
-// Survol d'un champ : on interroge le registre parcellaire de l'IGN (WFS) au point visé, puis on surligne la parcelle.
-const RPG_GROUPS={1:"Blé tendre",2:"Maïs",3:"Orge",4:"Autres céréales",5:"Colza",6:"Tournesol",7:"Autres oléagineux",8:"Protéagineux (pois, féverole)",9:"Plantes à fibres (lin, chanvre)",10:"Semences",11:"Gel, terre sans production",12:"Gel industriel",13:"Autres gels",14:"Riz",15:"Légumineuses à grains",16:"Fourrage",17:"Estives et landes",18:"Prairie permanente",19:"Prairie temporaire",20:"Vergers",21:"Vignes",22:"Fruits à coque",23:"Oliviers",24:"Autres cultures industrielles",25:"Légumes ou fleurs",26:"Canne à sucre",27:"Arboriculture",28:"Divers"};
-const RPG_CODES={BTH:"Blé tendre d'hiver",BTP:"Blé tendre de printemps",BDH:"Blé dur d'hiver",MIS:"Maïs grain",MIE:"Maïs ensilage",ORH:"Orge d'hiver",ORP:"Orge de printemps",CZH:"Colza d'hiver",TRN:"Tournesol",BTN:"Betterave sucrière",PTC:"Pomme de terre",LUZ:"Luzerne",SOJ:"Soja",PPH:"Prairie permanente",PRL:"Prairie en rotation longue",PTR:"Prairie temporaire",VRC:"Vigne",TTH:"Triticale",AVH:"Avoine d'hiver",LIF:"Lin fibre",CHV:"Chanvre",FVL:"Féverole",PHI:"Pois d'hiver",PPR:"Pois de printemps",SNE:"Surface non exploitée",J5M:"Jachère de 5 ans ou moins",J6P:"Jachère de 6 ans ou plus",BOP:"Bois pâturé",SPH:"Surface pastorale herbacée",SPL:"Surface pastorale ligneuse"};
-const gHl=gZ.append("g").attr("class","rpg-hl").style("pointer-events","none");
-let rpgT=0, rpgAb=null, rpgLast="";
-function rpgQuery(e){
-  const [mx,my]=d3.pointer(e,svg.node()), ll=proj.invert(Z.invert([mx,my])), d=1e-5;
-  if(rpgAb) rpgAb.abort(); rpgAb=new AbortController();
-  const u="https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=RPG.LATEST:parcelles_graphiques&OUTPUTFORMAT=application/json&COUNT=6&BBOX="+[ll[1]-d,ll[0]-d,ll[1]+d,ll[0]+d].map(v=>v.toFixed(6)).join(",")+",urn:ogc:def:crs:EPSG::4326";
-  fetch(u,{signal:rpgAb.signal}).then(r=>r.json()).then(j=>{
-    const f=(j.features||[]).find(f=>d3.geoContains(f,ll));
-    if(!f){ gHl.selectAll("path").remove(); if(rpgLast){ rpgLast=""; hideTip(); } return; }
-    const p=f.properties, nom=RPG_CODES[p.code_cultu]||RPG_GROUPS[+p.code_group]||p.code_cultu, grp=RPG_GROUPS[+p.code_group];
-    rpgLast=p.num_parcel;
-    gHl.selectAll("path").data([f]).join("path").attr("d",path).attr("fill","none").attr("stroke",css("--ink")).attr("stroke-width",2).attr("vector-effect","non-scaling-stroke");
-    tip(e,`<b>${nom}</b>${grp&&!nom.startsWith(grp)?`<span style="display:block;color:var(--ink2)">${grp}</span>`:""}<span style="display:block;color:var(--ink2);margin-top:2px">Parcelle de ${fmt(p.surf_parc,1)} ha${p.bio?", en bio":""}, déclarée à la PAC (registre parcellaire, IGN)</span>`);
-  }).catch(()=>{});
+// Survol d'un champ : instantané, comme dans les applis de carte. Les parcelles sont des tuiles vectorielles (RPG 2025, IGN)
+// déjà chargées par le navigateur ; on lit l'entité sous la souris (queryRenderedFeatures) et on la surligne (feature-state).
+const RPG_GROUPS={1:"Blé tendre",2:"Maïs",3:"Orge",4:"Autres céréales",5:"Colza",6:"Tournesol",7:"Autres oléagineux",8:"Protéagineux",9:"Plantes à fibres",10:"Semences",11:"Gel, sans production",12:"Gel industriel",13:"Autres gels",14:"Riz",15:"Légumineuses à grains",16:"Fourrage",17:"Estives et landes",18:"Prairie permanente",19:"Prairie temporaire",20:"Vergers",21:"Vignes",22:"Fruits à coque",23:"Oliviers",24:"Autres cultures industrielles",25:"Légumes ou fleurs",26:"Canne à sucre",27:"Arboriculture",28:"Divers"};
+let rpgHover=null, rpgRaf=0;
+function rpgSet(id){ if(!bmap) return; if(rpgHover!==null&&rpgHover!==id) bmap.setFeatureState({source:"rpgv",sourceLayer:"parcelles_graphiques_tms",id:rpgHover},{hover:false});
+  if(id!==null) bmap.setFeatureState({source:"rpgv",sourceLayer:"parcelles_graphiques_tms",id},{hover:true}); rpgHover=id; }
+function rpgAt(e){
+  if(!bmap||!bmap.getLayer("rpg-fill")||!fieldsOn()||zoomBusy()||bmap.getZoom()<11) { if(rpgHover!==null){ rpgSet(null); hideTip(); } return; }
+  const r=document.getElementById("basemap").getBoundingClientRect(), f=bmap.queryRenderedFeatures([e.clientX-r.left,e.clientY-r.top],{layers:["rpg-fill"]})[0];
+  if(!f){ if(rpgHover!==null){ rpgSet(null); hideTip(); } svgN.style.cursor=""; return; }
+  rpgSet(f.id); svgN.style.cursor="pointer"; const p=f.properties, grp=RPG_GROUPS[+p.code_group], nom=p.libelle_culture||grp;
+  tip(e,`<b>${nom}</b>${grp&&grp.toLowerCase()!==String(nom).toLowerCase()?`<span style="display:block;color:var(--ink2)">${grp}</span>`:""}<span style="display:block;color:var(--ink2);margin-top:2px">${fmt(+p.surf_parc,1)} ha${+p.bio?" · en bio":""} · déclarée à la PAC 2025</span>`);
 }
-svg.on("mousemove.rpg",e=>{ clearTimeout(rpgT); if(!fieldsOn()||zoomBusy()||e.target!==svg.node()&&!gD.node().contains(e.target)&&!gB.node().contains(e.target)) return;
-  rpgT=setTimeout(()=>rpgQuery(e),180); })
-  .on("mouseleave.rpg",()=>{ clearTimeout(rpgT); gHl.selectAll("path").remove(); rpgLast=""; })
-  .on("click.rpg",e=>{ if(fieldsOn()&&(e.target===svg.node()||gD.node().contains(e.target))) rpgQuery(e); });
+const onBg=e=>e.target===svgN||gD.node().contains(e.target);
+svg.on("mousemove.rpg",e=>{ if(!onBg(e)){ if(rpgHover!==null){ rpgSet(null); } return; } if(rpgRaf) return; rpgRaf=requestAnimationFrame(()=>{ rpgRaf=0; rpgAt(e); }); })
+  .on("mouseleave.rpg",()=>{ if(rpgHover!==null){ rpgSet(null); hideTip(); } svgN.style.cursor=""; })
+  .on("click.rpg",e=>{ if(onBg(e)) rpgAt(e); });
 // téléphone : un doigt fait défiler la page, deux doigts déplacent la carte. On le dit une fois.
 { const th=Object.assign(document.createElement("div"),{className:"touchhint",textContent:"Deux doigts pour déplacer ou zoomer la carte"}); th.hidden=true; document.getElementById("stage").appendChild(th); let tt=0, shown=0;
   document.getElementById("stage").addEventListener("touchmove",e=>{ if(e.touches.length===1&&shown<2){ th.hidden=false; clearTimeout(tt); tt=setTimeout(()=>{ th.hidden=true; shown++; },1400); } },{passive:true}); }
-document.getElementById("legToggle").addEventListener("click",ev=>{ const on=document.body.classList.toggle("nolegend"); ev.currentTarget.setAttribute("aria-pressed",String(!on)); });
+document.getElementById("legToggle").addEventListener("click",ev=>{ const on=document.body.classList.toggle("nolegend"); ev.currentTarget.setAttribute("aria-pressed",String(!on));
+  if(bmap&&bmap.getLayer("rpg-emo-14")) [14,15,16].forEach(z=>bmap.setLayoutProperty("rpg-emo-"+z,"visibility",on?"none":"visible")); });
 // emprises au sol : grands projets privés (constatés + estimés) et sites du plan (imaginés, dimensionnés)
 function drawFoot(){
   if(!DEEP.plan||!proj) return;
@@ -1793,9 +1806,14 @@ function realPanel(){
     p.append("rect").attr("width",6).attr("height",6).attr("fill","#fff").attr("fill-opacity",.75); p.append("line").attr("x1",0).attr("y1",0).attr("x2",0).attr("y2",6).attr("stroke",c).attr("stroke-width",3); }); })();
 // infobulle épinglée au clic, fermée par Échap ou un clic dans le vide
 let pinned=false;
-svg.on("click.pin",e=>{ if(e.defaultPrevented) return; if(!tipEl.hidden&&e.target!==svg.node()&&!e.target.closest("g.det .bati")) pinned=true; else { pinned=false; tipEl.hidden=true; } });
+function unpin(){ pinned=false; tipEl.classList.remove("pinned"); tipEl.hidden=true; }
+function pin(){ if(tipEl.hidden) return; pinned=true; tipEl.classList.add("pinned");
+  const x=document.createElement("button"); x.type="button"; x.className="tipx"; x.setAttribute("aria-label","Fermer"); x.textContent="×"; x.onclick=unpin; tipEl.prepend(x); }
+svg.on("click.pin",e=>{ if(e.defaultPrevented) return; const onField=(e.target===svg.node()||gD.node().contains(e.target))&&typeof rpgHover!=="undefined"&&rpgHover!==null;
+  if(pinned){ unpin(); if(!onField&&e.target===svg.node()) return; }
+  if(!tipEl.hidden&&(e.target!==svg.node()||onField)) pin(); else unpin(); });
 document.addEventListener("keydown",e=>{ if(e.target.closest&&e.target.closest("input,textarea")) return;
-  if(e.key==="Escape"){ pinned=false; tipEl.hidden=true; }
+  if(e.key==="Escape") unpin();
   if(["1","2","3"].includes(e.key)&&window._setMode) window._setMode(["now","plan","real"][+e.key-1]);
   if((e.key==="p"||e.key==="P")&&!e.metaKey&&!e.ctrlKey) document.getElementById("sideToggle").click();
   if((e.key==="l"||e.key==="L")&&!e.metaKey&&!e.ctrlKey) document.getElementById("legToggle").click();
