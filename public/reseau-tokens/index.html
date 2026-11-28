@@ -166,8 +166,9 @@ h1{
 #map,#fx,#basemap{position:absolute;inset:0;width:100%;height:100%}
 #basemap{visibility:hidden}body.fields #basemap{visibility:visible}
 #basemap .maplibregl-ctrl-attrib{font-size:10px}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #basemap canvas{filter:brightness(.88)}}
-:root[data-theme="dark"] #basemap canvas{filter:brightness(.88)}
+#basemap::after{content:"";position:absolute;inset:0;pointer-events:none;background:transparent}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #basemap::after{background:rgba(0,0,0,.12)}}
+:root[data-theme="dark"] #basemap::after{background:rgba(0,0,0,.12)}
 #map{transform-origin:0 0;will-change:transform}
 #fx{pointer-events:none}
 .bar{
@@ -1430,7 +1431,7 @@ function legend(){
 }
 function layout(){
   const st=document.getElementById("stage"); W=st.clientWidth; H=st.clientHeight;
-  const dpr=window.devicePixelRatio||1; canvas.width=W*dpr; canvas.height=H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+  const dpr=Math.min(2,window.devicePixelRatio||1); canvas.width=W*dpr; canvas.height=H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
   svg.attr("viewBox",`0 0 ${W} ${H}`);
   proj=d3.geoMercator().fitExtent([[16,W<560?118:76],[W-16,H-16]],G.depts);
   path=d3.geoPath(proj); if(typeof DEEP!=="undefined") DEEP.ver++; initMap(); if(bmap){ bmap.resize(); } zoom.extent([[0,0],[W,H]]).translateExtent([[0,0],[W,H]]);
