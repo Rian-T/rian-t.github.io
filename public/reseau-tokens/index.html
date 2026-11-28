@@ -969,6 +969,12 @@ body.fields .legend{display:none}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body.fields #map text{fill:#1d1d1b!important;stroke:rgba(255,255,255,.9)!important}}
 :root[data-theme="dark"] body.fields #map text{fill:#1d1d1b!important;stroke:rgba(255,255,255,.9)!important}
 @media (max-width:900px){.cropkey{max-width:calc(100% - 96px)!important}}
+.cmp{margin:14px 0;padding:10px 0;border-block:1px solid var(--line)}
+.cmp-row{display:flex;gap:8px;flex-wrap:wrap}.cmp-row input{flex:1 1 140px;min-width:0;font:inherit;padding:7px 9px;border:1px solid var(--line-strong);border-radius:3px;background:var(--panel);color:var(--ink)}
+.cmp-row button{font:inherit;font-weight:600;padding:7px 12px;border:1px solid var(--ink);border-radius:3px;background:var(--ink);color:var(--bg);cursor:pointer}
+.cmp-row button#cmpOff{background:transparent;color:var(--ink);border-color:var(--line-strong)}
+.mcalc{display:grid;gap:10px}.mc{padding:10px 12px;border:1px solid var(--line);border-radius:3px}
+.mct{display:flex;justify-content:space-between;gap:8px;margin:0 0 6px}.ml{margin:2px 0;font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
 body.nolegend .legend,body.nolegend .cropkey,body.nolegend .certain,body.nolegend .scale{display:none!important}
 #legToggle{font-size:12px}
 #legToggle[aria-pressed="false"]{color:var(--muted)}
@@ -985,7 +991,7 @@ g.foot path{pointer-events:all}g.foot line{pointer-events:none}
     <div class="modes" role="group" aria-label="Carte affichée">
       <button type="button" data-mode="now" aria-pressed="false">Sans plan<small>Projets recensés en 2026</small></button>
       <button type="button" data-mode="plan" aria-pressed="true">Avec un plan<small>Réseau public réparti</small></button>
-      <button type="button" data-mode="real" aria-pressed="false">Taille réelle<small>Surfaces au sol, champs, villes</small></button>
+      
     </div>
     <button type="button" class="side-toggle" id="sideToggle" aria-expanded="true" aria-controls="side">Masquer le panneau</button>
   </header>
@@ -1054,7 +1060,7 @@ g.foot path{pointer-events:all}g.foot line{pointer-events:none}
       <div class="insight" id="insight"></div>
     </div>
 
-    <div class="real-only" id="realPanel"></div>
+    <div id="realPanel"></div>
     <div class="folds not-real">
       <details class="fold plan-only">
         <summary>Puissance en pointe par bassin<span class="meta">6 bassins</span></summary>
@@ -1145,6 +1151,8 @@ g.foot path{pointer-events:all}g.foot line{pointer-events:none}
     <section class="tab" data-tab="modele" role="tabpanel" hidden>
       <p class="lede" id="modLede"></p>
       <div id="modChain" class="mchain"></div>
+      <p class="lbl" style="margin-top:18px">Calculs détaillés</p>
+      <div id="modCalc" class="mcalc"></div>
       <p class="lbl" style="margin-top:18px">Pas compté</p>
       <ul class="mout" id="modOut"></ul>
     </section>
@@ -1200,7 +1208,7 @@ g.foot path{pointer-events:all}g.foot line{pointer-events:none}
           <div class="foot" id="foot">
             <p class="now-only">Sources des projets. La liste, l'origine du capital et l'usage viennent de la presse, des annonces des porteurs et du recensement The Heron Collective / Catapulte pour Challenges (juin 2026). Seuls 11 projets actifs publient une puissance, souvent à terme, et toutes les capacités annoncées ne verront pas le jour. La consommation suppose une charge moyenne de 70 %. La distance au réseau de chaleur le plus proche utilise les tracés de France Chaleur Urbaine.</p>
             <p>Sources. INSEE, recensement 2023, actifs 15-64 ans par département (API Melodi) ; Agence ORE via ODRÉ, consommation d'électricité 2024 ; ODRÉ, registre des installations de production au 31/12/2024 ; RTE, sites électriques au 16/06/2026 ; VigiEau, restrictions quotidiennes 2017-2025 ; France Chaleur Urbaine, réseaux de chaleur (API publique, novembre 2026) ; Sandre, bassins DCE ; Etalab, populations légales.</p>
-            <p>Hypothèses de calcul. L'énergie par million de tokens vient d'InferenceX (SemiAnalysis, nov. 2026), soit 0,54 Wh par million de tokens pour un modèle de type DeepSeek V4 Flash. Pour le grand modèle, on retient 50 Wh par défaut (Kimi K3 sur GB300 NVL72 à 107 tokens/s par utilisateur), 75 Wh à 212 tokens/s, et 17 Wh pour l'hypothèse de départ, dont la source n'a pas été retrouvée. Le scénario Huawei multiplie toute l'énergie par 2,3 (CloudMatrix 384 face à GB200 NVL72, soit 1,87 contre 0,81 W par TFLOP BF16, SemiAnalysis avril 2025). La production éolienne et solaire 2024 de RTE (46,8 et 24,8 TWh) est répartie selon la puissance installée par département (registre ODRÉ), car ce registre ne donne pas la production de chaque site. Les centrales fossiles sont exclues du solde électrique. La pointe vaut 2,06 × la moyenne annuelle (l'heure la plus chargée de l'année, week-ends et saisons compris). L'horloge montre une journée de semaine type, où l'écart entre pointe et moyenne est plus faible. La consommation à vide hors pointe n'est pas comptée. Avec l'option « Entraînent » la nuit, l'entraînement tourne d'abord sur les GPU d'inférence libres hors pointe, ce qui réduit le nombre de GPU dédiés sans changer l'énergie. Une génération de modèle au niveau des meilleurs compte tout son cycle (pré-entraînement, apprentissage par renforcement et expériences) et coûte environ 2,5 TWh, fourchette 2 à 3,5. Le calcul part d'OpenAI. L'entreprise avait 1,9 GW fin 2025 et vise 5 à 6 GW fin 2026 selon des prévisions extérieures, soit 3 à 4 GW en moyenne sur 2026. La R&D en prend 50 à 60 % (SemiAnalysis pour OpenAI et Anthropic, 4e trimestre 2026 estimé, corrigé de l'inférence servie chez Azure ou Bedrock). Sur 7 générations par an, cela donne 2 à 3,5 TWh chacune. Le rythme actuel est d'environ une sortie majeure toutes les 6 semaines (Anthropic et OpenAI en 2026). Fin 2026, le pré-entraînement ne pèse plus qu'environ 7 % du calcul de ces labos, contre 53 à 55 % pour l'apprentissage par renforcement. C'est donc surtout le rythme des sorties qui coûte, chaque sortie ayant son propre post-entraînement et ses expériences. Le gain d'un rythme annuel est un maximum, car une partie des expériences ne baisse pas avec le rythme. Le modèle prend aussi jusqu'à un an de retard sur les labos qui continuent la course. Pour le CO2e, le calcul prend 30,2 gCO2e/kWh pour le mix moyen, soit la production française 2024 en cycle de vie (RTE, bilan électrique 2024, contre 21,7 g en émissions directes), et 350 g en ordre de grandeur pour l'électricité marginale. Il compte 1,8 L d'eau évaporée par kWh aux centrales. Côté matériel, on retient 0,7 million de GPU par GW et 280 kg de CO2e de fabrication par GPU, amortis sur la durée de vie choisie (6 ans par défaut, la durée d'amortissement comptable des grands clouds). Ce chiffre vient de la fiche NVIDIA de la carte HGX B200, 2 274 kg pour 8 GPU, carte seule. Ne sont comptés ni les processeurs, la mémoire, le stockage et le réseau des serveurs, ni la construction des bâtiments et du refroidissement. Le total est donc un plancher. Pour la chaleur, 70 % de l'électricité est récupérée et 50 % utilisée en saison de chauffe, sur une base de 10 MWh par logement et par an, avec des pompes à chaleur pour monter l'eau de 40-60 °C à la température des réseaux. Le budget de 2 t de CO2e par habitant et par an est l'ordre de grandeur retenu pour 2050 (neutralité carbone, accord de Paris), contre 8,2 t par Français en 2024 (SDES). Les flux animés sont à l'échelle. Chaque point ou onde vaut la puissance affichée en bas de la carte, avec la demande d'une journée type dans le plan et 70 % de charge constante pour les projets. L'ensemble donne des ordres de grandeur et ne vaut pas plan d'implantation.</p>
+            <p>Hypothèses de calcul. L'énergie par million de tokens vient d'InferenceX (SemiAnalysis, nov. 2026), soit 0,54 Wh par million de tokens pour un modèle de type DeepSeek V4 Flash. Pour le grand modèle, on retient 50 Wh par défaut (Kimi K3 sur GB300 NVL72 à 107 tokens/s par utilisateur), 75 Wh à 212 tokens/s, et 17 Wh pour l'hypothèse de départ, dont la source n'a pas été retrouvée. Le scénario Huawei multiplie toute l'énergie par 2,3 (CloudMatrix 384 face à GB200 NVL72, soit 1,87 contre 0,81 W par TFLOP BF16, SemiAnalysis avril 2025). La production éolienne et solaire 2024 de RTE (46,8 et 24,8 TWh) est répartie selon la puissance installée par département (registre ODRÉ), car ce registre ne donne pas la production de chaque site. Les centrales fossiles sont exclues du solde électrique. La pointe vaut 2,06 × la moyenne annuelle (l'heure la plus chargée de l'année, week-ends et saisons compris). L'horloge montre une journée de semaine type, où l'écart entre pointe et moyenne est plus faible. La consommation à vide hors pointe n'est pas comptée. Avec l'option « Entraînent » la nuit, l'entraînement tourne d'abord sur les GPU d'inférence libres hors pointe, ce qui réduit le nombre de GPU dédiés sans changer l'énergie. Une génération de modèle au niveau des meilleurs compte tout son cycle (pré-entraînement, apprentissage par renforcement et expériences) et coûte environ 2,5 TWh, fourchette 2 à 3,5. Le calcul part d'OpenAI. L'entreprise avait 1,9 GW fin 2025 et vise 5 à 6 GW fin 2026 selon des prévisions extérieures, soit 3 à 4 GW en moyenne sur 2026. La R&D en prend 50 à 60 % (SemiAnalysis pour OpenAI et Anthropic, 4e trimestre 2026 estimé, corrigé de l'inférence servie chez Azure ou Bedrock). Sur 7 générations par an, cela donne 2 à 3,5 TWh chacune. Le rythme actuel est d'environ une sortie majeure toutes les 6 semaines (Anthropic et OpenAI en 2026). Fin 2026, le pré-entraînement ne pèse plus qu'environ 7 % du calcul de ces labos, contre 53 à 55 % pour l'apprentissage par renforcement. C'est donc surtout le rythme des sorties qui coûte, chaque sortie ayant son propre post-entraînement et ses expériences. Le gain d'un rythme annuel est un maximum, car une partie des expériences ne baisse pas avec le rythme. Le modèle prend aussi jusqu'à un an de retard sur les labos qui continuent la course. Pour le CO2e, le calcul prend 30,2 gCO2e/kWh pour le mix moyen, soit la production française 2024 en cycle de vie (RTE, bilan électrique 2024, contre 21,7 g en émissions directes), et 350 g en ordre de grandeur pour l'électricité marginale. Il compte 1,8 L d'eau évaporée par kWh aux centrales. Côté matériel, on retient 550 000 GPU par GW, soit 1,8 kW par GPU avec processeurs, réseau et refroidissement (ordre de grandeur des grands sites Blackwell, 1,2 million de GPU pour environ 2,2 GW chez xAI) et 280 kg de CO2e de fabrication par GPU, amortis sur la durée de vie choisie (6 ans par défaut, la durée d'amortissement comptable des grands clouds). Ce chiffre vient de la fiche NVIDIA de la carte HGX B200, 2 274 kg pour 8 GPU, carte seule. Ne sont comptés ni les processeurs, la mémoire, le stockage et le réseau des serveurs, ni la construction des bâtiments et du refroidissement. Le total est donc un plancher. Pour la chaleur, 70 % de l'électricité est récupérée et 50 % utilisée en saison de chauffe, sur une base de 10 MWh par logement et par an, avec des pompes à chaleur pour monter l'eau de 40-60 °C à la température des réseaux. Le budget de 2 t de CO2e par habitant et par an est l'ordre de grandeur retenu pour 2050 (neutralité carbone, accord de Paris), contre 8,2 t par Français en 2024 (SDES). Les flux animés sont à l'échelle. Chaque point ou onde vaut la puissance affichée en bas de la carte, avec la demande d'une journée type dans le plan et 70 % de charge constante pour les projets. L'ensemble donne des ordres de grandeur et ne vaut pas plan d'implantation.</p>
           </div>
         </div>
       </details>
@@ -1373,7 +1381,7 @@ let Zc=d3.zoomIdentity, cTimer=0, lastDeep=false;
 const OVERLAY=".zctl,.nav,.bar,.legend,.certain,.scale,.tip,.dload,.mscale,#tip,#mscale,button,select,input";
 function liveT(){ syncMap(); const s=Z.k/Zc.k, t=`translate(${Z.x-s*Zc.x}px,${Z.y-s*Zc.y}px) scale(${s})`; svgN.style.transform=t; document.getElementById("deep").style.transform=t; }
 function commitZ(){ clearTimeout(cTimer); cTimer=0; Zc=Z; syncMap(); svgN.style.transform=""; document.getElementById("deep").style.transform="";
-  gZ.attr("transform",Z); zsize(); scaleBar(); footLabels(); const dp=Z.k>=DEEPK; if(dp!==lastDeep){ lastDeep=dp; drawFoot(); } drawDeep(); }
+  gZ.attr("transform",Z); zsize(); scaleBar(); footLabels(); if(typeof drawCmp==="function"&&CMP.geo) drawCmp(); const dp=Z.k>=DEEPK; if(dp!==lastDeep){ lastDeep=dp; drawFoot(); } drawDeep(); }
 const zoom=d3.zoom().scaleExtent([1,6000]).filter(e=>(!e.touches||e.touches.length>1)&&!e.button&&!(e.target.closest&&e.target.closest(OVERLAY)))
   .on("zoom",e=>{ if(e.sourceEvent&&(e.transform.k!==Z.k||e.transform.x!==Z.x||e.transform.y!==Z.y)&&typeof unpin==="function"&&(pinned||!tipEl.hidden)) unpin(); Z=e.transform; const s=Z.k/Zc.k; if(s>2||s<.5) commitZ(); else { liveT(); clearTimeout(cTimer); cTimer=setTimeout(commitZ,e.sourceEvent?160:60); } })
   .on("end",()=>{ clearTimeout(cTimer); cTimer=setTimeout(commitZ,90); });
@@ -1565,7 +1573,7 @@ function modelTab(r){
     step("5. Résultats",[
       row("Électricité","inférence + fabrication",fmt(r.twh,1)+" TWh","e",fmt(r.twh/P.ELEC_FR_TWH*100,1)+" % des "+P.ELEC_FR_TWH+" TWh consommés en France (RTE 2024)"),
       row("Puissance de pointe",state.fill==="1"?"pointe d'inférence + fabrication qui ne tient pas dans les GPU libres la nuit":"pointe d'inférence + fabrication sur GPU dédiés",fmt(r.peakTot/1000,2)+" GW","e",state.fill==="1"?"la fabrication tourne d'abord la nuit sur les GPU d'inférence":"Réglages, GPU la nuit"),
-      row("GPU","pointe × 700 000 par GW",fmt(Math.round(r.gpu/1e4)*1e4),"e","baie GB200 NVL72 tout compris"+(cf>1?", ×"+fmt(cf,1)+" avec les puces Huawei":"")),
+      row("GPU","pointe × "+fmt(P.GPU_PER_GW)+" par GW",fmt(Math.round(r.gpu/1e4)*1e4),"e","1,8 kW par GPU tout compris (1,2 M de Blackwell ≈ 2,2 GW chez xAI)"+(cf>1?", ×"+fmt(cf,1)+" avec les puces Huawei":"")),
       row("Renouvellement","GPU ÷ durée de vie",fmt(Math.round(r.gpu/state.life/1e3)*1e3)+" par an","h","durée de vie "+state.life+" ans (Réglages)"),
       row("CO2e","(TWh × "+fmt(g,1)+" g/kWh + GPU × 280 kg ÷ durée de vie) ÷ habitants",fmt(r.co2*1e9/POP,1)+" kg par hab.","e","RTE 2024 (cycle de vie), fiche NVIDIA HGX B200, minimum"),
       row("Eau","TWh × 1,8 L par kWh",fmt(r.eau,0)+" millions de m³","e","évaporation aux centrales, hors refroidissement sur site"),
@@ -1574,6 +1582,41 @@ function modelTab(r){
       row("Nœuds","modèle rapide, réparti selon les actifs","96","h","un par département de métropole, dans la plus grande ville"),
       row("Pôles","grand modèle, un par bassin hydrographique","6","h","sites de 100 MW au plus sur 2 ha, en zone d'activités"),
       row("Fabrication","sur les bassins en excédent électrique",String(ORDER.filter(b=>basins[b].entrainement).length)+" bassins","e","production moins consommation (ODRÉ)")])
+  ].join("");
+  // calculs détaillés, avec les valeurs du moment
+  const GPU_RACK=72, RACK_KW=Math.round(GPU_RACK*1e6/P.GPU_PER_GW), tps=k=>RACK_KW*1000*1e6/(k*3600), tpsU=107;
+  const perUserKwh=state.tok*mix/1e3, B=basins[ORDER.slice().sort((a,b)=>basins[b].mw-basins[a].mw)[0]];
+  const calc=(t,lines,k)=>`<div class="mc"><p class="mct"><b>${t}</b>${k?`<span class="tag t-${k}">${S[k][0]}</span>`:""}</p>${lines.map(l=>`<p class="ml">${l}</p>`).join("")}</div>`;
+  document.getElementById("modCalc").innerHTML=[
+    calc("Énergie par token du grand modèle",[
+      "Une baie Nvidia de "+GPU_RACK+" GPU (GB300 NVL72) : environ "+RACK_KW+" kW tout compris",
+      "À "+fmt(state.ekimi,0)+" Wh par million de tokens, la baie écrit "+RACK_KW+" 000 W × 10⁶ tokens ÷ ("+fmt(state.ekimi,0)+" Wh × 3 600 s/h) ≈ "+fmt(Math.round(tps(state.ekimi)/1000)*1000)+" tokens/s",
+      "Soit environ "+fmt(Math.round(tps(state.ekimi)/tpsU/100)*100)+" personnes en même temps, à "+tpsU+" tokens/s chacune, la vitesse d'écriture du modèle pour chaque personne (InferenceX, Kimi K3)",
+      "Wh par M tokens = puissance (W) × 10⁶ ÷ (débit en tokens/s × 3 600 s/h)"],"e"),
+    calc("Un actif, une journée, inférence seule",[
+      fmt(state.tok)+" M tokens × "+fmt(mix,1)+" Wh par M tokens ÷ 1 000 = "+fmt(perUserKwh,2)+" kWh par jour",
+      "Un réfrigérateur consomme environ 1 kWh par jour"],"e"),
+    calc("De la pointe aux GPU",[
+      "Pointe : "+fmt(r.peakTot/1000,2)+" GW",
+      "1 GW alimente environ "+fmt(P.GPU_PER_GW)+" GPU, soit "+fmt(1e6/P.GPU_PER_GW,1)+" kW par GPU (processeurs, réseau et refroidissement compris)",
+      fmt(r.peakTot/1000,2)+" GW × "+fmt(P.GPU_PER_GW)+" ≈ "+fmt(Math.round(r.gpu/1e4)*1e4)+" GPU"+(cf>1?" (facteur ×"+fmt(cf,1)+" avec les puces Huawei, déjà compté dans la pointe)":"")],"e"),
+    calc("Du pôle aux sites",[
+      "Pôle le plus chargé, "+(DEEP.plan&&DEEP.plan.poles[B.code]?DEEP.plan.poles[B.code].ville:B.poleNom||"")+" : "+fmt(B.mw)+" MW en pointe",
+      "100 MW maximum par site, 2 ha au sol (200 m² par MW)",
+      "Soit "+fmt(B.mw)+" ÷ 100 (arrondi au-dessus) = "+B.sitesN+" sites, "+fmt(B.sitesN*2)+" ha"],"h"),
+    calc("Où placer un nœud",[
+      "1. La ville la plus peuplée du département",
+      "2. Ses zones d'activités (BD TOPO), hors bâtiments existants",
+      "3. Score = distance au centre + 1,5 × distance au réseau de chaleur (le plus bas gagne)",
+      "4. Surface au sol : 200 m² par MW (300 m² minimum)"],"h"),
+    calc("Où placer un pôle",[
+      "1. Un pôle par bassin hydrographique, grand modèle réparti selon les actifs",
+      "2. Villes du bassin, de la plus proche d'un réseau de chaleur à la plus éloignée",
+      "3. Maximum 2 sites par ville, terrains libres de 200 × 100 m en zone d'activités",
+      "4. Faute de place : 100 × 100 m sur 2 niveaux"],"h"),
+    calc("Où fabriquer les modèles",[
+      "Bassins dont la production d'électricité dépasse la consommation (ODRÉ)",
+      "Fabrication répartie à parts égales : "+fmt(P.TRAIN_MW)+" MW ÷ "+ORDER.filter(b=>basins[b].entrainement).length+" bassins = "+fmt(P.TRAIN_MW/ORDER.filter(b=>basins[b].entrainement).length)+" MW chacun en moyenne"],"h")
   ].join("");
   document.getElementById("modOut").innerHTML=["Réseau électrique, transformateurs et stockage","Serveurs (hors GPU) et bâtiments, au-delà de la fiche NVIDIA","Effet rebond (une IA moins chère crée plus d'usages)","Emplois, salaires et formation","Usages à l'étranger des modèles fabriqués en France"].map(x=>`<li>${x}</li>`).join("");
 }
@@ -1827,8 +1870,9 @@ function scaleBar(){ if(!proj) return; svg.selectAll("defs pattern").attr("patte
 function realPanel(){
   const el=document.getElementById("realPanel"); if(!el) return;
   if(!DEEP.plan){ el.innerHTML=`<p class="sub">Chargement des surfaces…</p>`; return; }
-  const sites=[...DEEP.tr.sites.map(S=>({id:"prive_"+S.id,nom:S.nom,sub:S.lieu.split(/[,(]/)[0].trim()+" · "+fmt(S.mw)+" MW",kind:"prive"})),
-    ...ORDER.filter(b=>DEEP.plan.poles[b]&&DEEP.plan.poles[b].slots.length).map(b=>({id:"pole_"+b,nom:"Pôle de "+DEEP.plan.poles[b].ville,sub:"plan · "+fmt(basins[b].mw)+" MW",kind:"plan"}))];
+  const isPlan=state.mode==="plan";
+  const sites=isPlan?ORDER.filter(b=>DEEP.plan.poles[b]&&DEEP.plan.poles[b].slots.length).map(b=>({id:"pole_"+b,nom:"Pôle de "+DEEP.plan.poles[b].ville,sub:fmt(basins[b].mw)+" MW",kind:"plan"}))
+    :DEEP.tr.sites.map(S=>({id:"prive_"+S.id,nom:S.nom,sub:S.lieu.split(/[,(]/)[0].trim()+" · "+fmt(S.mw)+" MW",kind:"prive"}));
   const f=DEEP.focus; let facts="";
   if(f&&f.startsWith("prive_")){ const S=DEEP.tr.sites.find(x=>"prive_"+x.id===f), cult=S.cultures.filter(c=>c[1]>=.5).slice(0,5);
     facts=`<div class="rfacts"><div><h3>${S.nom}</h3><p class="sub">${S.lieu} · ${S.porteur}</p></div><div class="kpis">
@@ -1859,13 +1903,47 @@ function realPanel(){
       ${kpiHTML([fmt(p.mw*200/1e4)+" ha","au sol estimés (200 m² par MW), terrain exact non publié"])}
       ${kpiHTML([fmt(p.ville_km)+" km",p.ville+", ville de 20 000 habitants la plus proche"])}
       ${kpiHTML([fmt(p.rc_km,1)+" km","du réseau de chaleur le plus proche"])}</div>${p.note?`<p>${p.note}</p>`:""}</div>`; }
-  el.innerHTML=`<div class="site-list">${sites.map(x=>`<button type="button" data-id="${x.id}" aria-pressed="${(f||"").split("@")[0]===x.id}"><span>${x.nom}</span><small>${x.sub}</small></button>`).join("")}</div>${facts}
-    <div class="pick"><label>Autre projet privé<select data-pick="proj"><option value="">Choisir…</option>${estProj().sort((a,b)=>b.mw-a.mw).map(p=>`<option value="proj_${p.i}" ${f==="proj_"+p.i?"selected":""}>${p.commune} · ${p.nom} · ${fmt(p.mw)} MW</option>`).join("")}</select></label>
-      <label>Nœud du plan<select data-pick="node"><option value="">Choisir…</option>${depts.filter(d=>DEEP.plan.noeuds[d.code]).sort((a,b)=>a.code.localeCompare(b.code)).map(d=>`<option value="node_${d.code}" ${f==="node_"+d.code?"selected":""}>${d.code} · ${DEEP.plan.noeuds[d.code].ville} · ${fmt(d.mw,1)} MW</option>`).join("")}</select></label>
-      <p class="sub">${PROJ.filter(p=>!p.mw).length} projets recensés n'ont pas de puissance publiée et ne sont pas dessinés à l'échelle.</p></div>
-    <div class="sect"><p class="lbl">Grands projets non localisables</p><div class="rfacts">${DEEP.tr.non_places.map(n=>`<p><b style="color:var(--ink)">${n.nom}, ${fmt(n.mw)} MW.</b> ${n.raison}</p>`).join("")}</div></div>`;
+  const cmpBox=(f&&(f.startsWith("prive_")||f.startsWith("proj_")||f.startsWith("pole_")))?`<div class="cmp"><p class="lbl">Poser à l'échelle sur une ville</p><div class="cmp-row"><input list="cmpVilles" id="cmpVille" value="${CMP.ville||"Paris"}" aria-label="Ville"><button type="button" id="cmpGo">Superposer</button>${CMP.id?`<button type="button" id="cmpOff">Retirer</button>`:""}</div></div>`:"";
+  el.innerHTML=`<p class="lbl" style="margin-top:18px">${isPlan?"Les pôles du plan":"Les grands projets localisés"}</p><div class="site-list">${sites.map(x=>`<button type="button" data-id="${x.id}" aria-pressed="${(f||"").split("@")[0]===x.id}"><span>${x.nom}</span><small>${x.sub}</small></button>`).join("")}</div>${facts}${cmpBox}
+    <div class="pick">${isPlan?"":`<label>Autre projet privé<select data-pick="proj"><option value="">Choisir…</option>${estProj().sort((a,b)=>b.mw-a.mw).map(p=>`<option value="proj_${p.i}" ${f==="proj_"+p.i?"selected":""}>${p.commune} · ${p.nom} · ${fmt(p.mw)} MW</option>`).join("")}</select></label>`}
+      ${isPlan?`<label>Nœud du plan<select data-pick="node"><option value="">Choisir…</option>${depts.filter(d=>DEEP.plan.noeuds[d.code]).sort((a,b)=>a.code.localeCompare(b.code)).map(d=>`<option value="node_${d.code}" ${f==="node_"+d.code?"selected":""}>${d.code} · ${DEEP.plan.noeuds[d.code].ville} · ${fmt(d.mw,1)} MW</option>`).join("")}</select></label>`:`<p class="sub">${PROJ.filter(p=>!p.mw).length} projets recensés n'ont pas de puissance publiée et ne sont pas dessinés à l'échelle.</p>`}</div>
+    ${isPlan?"":`<div class="sect"><p class="lbl">Grands projets non localisables</p><div class="rfacts">${DEEP.tr.non_places.map(n=>`<p><b style="color:var(--ink)">${n.nom}, ${fmt(n.mw)} MW.</b> ${n.raison}</p>`).join("")}</div></div>`}`;
+  const go=el.querySelector("#cmpGo"); if(go) go.addEventListener("click",()=>cmpPose(f,el.querySelector("#cmpVille").value));
+  const off=el.querySelector("#cmpOff"); if(off) off.addEventListener("click",()=>{ cmpClear(); realPanel(); });
   el.querySelectorAll(".site-list button").forEach(b=>b.addEventListener("click",()=>focusOn(b.dataset.id)));
   el.querySelectorAll("select[data-pick]").forEach(s=>s.addEventListener("change",()=>{ if(s.value) focusOn(s.value); }));
+}
+// Poser un site à l'échelle sur une ville : on déplace sa forme en gardant ses distances au sol (la projection Mercator étire avec la latitude, on corrige).
+const CMP={id:null,ville:"Paris",geo:null}, gCmp=gZ.append("g").attr("class","cmpg").style("pointer-events","none");
+{ const dl=document.createElement("datalist"); dl.id="cmpVilles"; document.body.appendChild(dl);
+  fetch("geo.json").then(r=>r.json()).then(g=>{ dl.innerHTML=g.villes.slice().sort((a,b)=>b.pop-a.pop).map(v=>`<option value="${v.nom}">`).join(""); }).catch(()=>{}); }
+function cmpShapes(id){
+  if(id.startsWith("prive_")){ const S=DEEP.tr.sites.find(x=>"prive_"+x.id===id); return {nom:S.nom+" ("+S.lieu.split(/[,(]/)[0].trim()+")",ha:S.zone_ha,rings:[S.zone_merc.map(merc2ll)],mods:S.modules.map(m=>m.map(merc2ll))}; }
+  if(id.startsWith("proj_")){ const p=PROJ[+id.slice(5)], A=p.mw*200; return {nom:p.nom+" ("+p.commune+")",ha:A/1e4,rings:[rect(p.lon,p.lat,Math.sqrt(2*A),Math.sqrt(A/2),0)],mods:[]}; }
+  const b=id.slice(5).split("@")[0], P=DEEP.plan.poles[b], n=basins[b].sitesN, c=[0,46];
+  // tous les sites nécessaires au pôle (100 MW sur 2 ha chacun), regroupés côte à côte pour la comparaison
+  const cols=Math.ceil(Math.sqrt(n)), mods=d3.range(n).map(i=>{ const x=(i%cols)*230-(cols-1)*115, y=Math.floor(i/cols)*130; return rect(c[0]+x/(111320*Math.cos(c[1]*Math.PI/180)),c[1]+y/111320,200,100,0); });
+  return {nom:"Pôle de "+P.ville+", "+n+" sites de 2 ha",ha:n*2,rings:[],mods};
+}
+function cmpPose(id,ville){
+  const v=G.villes.find(x=>x.nom.toLowerCase()===String(ville).trim().toLowerCase())||G.villes.find(x=>x.nom.toLowerCase().startsWith(String(ville).trim().toLowerCase()));
+  if(!v){ const i=document.getElementById("cmpVille"); if(i){ i.setCustomValidity("Ville introuvable"); i.reportValidity(); } return; }
+  const sh=cmpShapes(id), all=[...sh.rings,...sh.mods].flat(), c0=d3.geoCentroid({type:"MultiPoint",coordinates:all}), k0=Math.cos(c0[1]*Math.PI/180), k1=Math.cos(v.lat*Math.PI/180);
+  const mv=([lon,lat])=>[v.lon+(lon-c0[0])*k0/k1, v.lat+(lat-c0[1])];
+  CMP.id=id; CMP.ville=v.nom; CMP.geo={nom:sh.nom,ha:sh.ha,ville:v.nom,rings:sh.rings.map(r=>r.map(mv)),mods:sh.mods.map(r=>r.map(mv))};
+  drawCmp(); realPanel();
+  const pts=[...CMP.geo.rings,...CMP.geo.mods].flat().map(p=>proj(p)), x0=d3.min(pts,p=>p[0]), x1=d3.max(pts,p=>p[0]), y0=d3.min(pts,p=>p[1]), y1=d3.max(pts,p=>p[1]);
+  const k=Math.min(900,0.3*Math.min(W/(x1-x0||1),H/(y1-y0||1))), t=d3.zoomIdentity.translate(W/2-k*(x0+x1)/2,H/2-k*(y0+y1)/2).scale(k);
+  stageSel.transition().duration(1400).call(zoom.transform,t);
+}
+function cmpClear(){ CMP.id=null; CMP.geo=null; gCmp.selectAll("*").remove(); }
+function drawCmp(){
+  gCmp.selectAll("*").remove(); if(!CMP.geo) return; const k=Z.k;
+  CMP.geo.rings.forEach(r=>gCmp.append("path").attr("d",ringPath(r)).attr("fill","#d6392c").attr("fill-opacity",.12).attr("stroke","#d6392c").attr("stroke-width",2.2).attr("stroke-dasharray","6 3").attr("vector-effect","non-scaling-stroke"));
+  CMP.geo.mods.forEach(r=>gCmp.append("path").attr("d",ringPath(r)).attr("fill",CMP.id.startsWith("pole_")?"url(#hatchk)":"url(#hatch)").attr("stroke",CMP.id.startsWith("pole_")?css("--kimi"):"#d6392c").attr("stroke-width",1).attr("vector-effect","non-scaling-stroke"));
+  const pts=[...CMP.geo.rings,...CMP.geo.mods].flat().map(p=>proj(p)), x=d3.mean(pts,p=>p[0]), y=d3.min(pts,p=>p[1]);
+  gCmp.append("text").attr("x",x).attr("y",y-8/k).attr("text-anchor","middle").attr("font-size",13/k).attr("font-weight",700).attr("fill","#1d1d1b").attr("stroke","#fff").attr("stroke-width",4/k).attr("paint-order","stroke")
+    .text(CMP.geo.nom+" ("+fmt(CMP.geo.ha)+" ha), à l'échelle sur "+CMP.geo.ville);
 }
 // motifs hachurés pour ce qui est estimé ou imaginé
 (()=>{ const defs=svg.insert("defs",":first-child");
@@ -1882,7 +1960,7 @@ svg.on("click.pin",e=>{ if(e.defaultPrevented) return; const onField=(e.target==
   if(!tipEl.hidden&&(e.target!==svg.node()||onField)) pin(); else unpin(); });
 document.addEventListener("keydown",e=>{ if(e.target.closest&&e.target.closest("input,textarea")) return;
   if(e.key==="Escape") unpin();
-  if(["1","2","3"].includes(e.key)&&window._setMode) window._setMode(["now","plan","real"][+e.key-1]);
+  if(["1","2"].includes(e.key)&&window._setMode) window._setMode(["now","plan"][+e.key-1]);
   if((e.key==="p"||e.key==="P")&&!e.metaKey&&!e.ctrlKey) document.getElementById("sideToggle").click();
   if((e.key==="l"||e.key==="L")&&!e.metaKey&&!e.ctrlKey) document.getElementById("legToggle").click();
   if(e.key==="ArrowRight"||e.key==="ArrowLeft"){ const bs=[...document.querySelectorAll("#goto button")]; if(!bs.length) return;
@@ -1913,7 +1991,7 @@ fetch("geo.json").then(r=>r.json()).then(g=>{
   const life=document.getElementById("life"); life.value=state.life; life.addEventListener("input",()=>{state.life=+life.value; update();});
   ["flash","kimi","train","nuke","villes"].forEach(k=>document.getElementById("L-"+k).addEventListener("change",e=>{state.L[k]=e.target.checked; if(!e.target.checked) parts=parts.filter(p=>p.c!=="--"+k); if(k==="flash"&&!e.target.checked) ripples=[]; update();}));
   document.querySelector(".bar .seg").addEventListener("click",e=>{const b=e.target.closest("button"); if(!b) return; state.bg=b.dataset.bg; document.querySelectorAll(".bar .seg button").forEach(x=>x.setAttribute("aria-pressed",x===b)); legend(); draw(); drawDeep();});
-  const setMode=m=>{ state.mode=m; document.body.dataset.mode=m; parts=[]; ripples=[]; acc={}; panel(R); scaleLegend();
+  const setMode=m=>{ if(m==="real") m="plan"; state.mode=m; document.body.dataset.mode=m; parts=[]; ripples=[]; acc={}; panel(R); scaleLegend(); if(DEEP.focus&&((m==="plan")!==DEEP.focus.startsWith("pole_")&&!DEEP.focus.startsWith("node_"))) DEEP.focus=null; if(typeof realPanel==="function") realPanel(); if(typeof gotoBar==="function") gotoBar();
     if(m==="real"){ if(state.tab==="reglages"||state.tab==="carte") setTab("chiffres"); } loadDeep(); gotoBar(); realPanel(); drawFoot();
     document.querySelectorAll(".modes button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.mode===m));
     document.getElementById("map").setAttribute("aria-label",m==="now"?"Carte de France des projets de data centers recensés en 2026":"Carte de France du réseau public de tokens par bassin hydrographique"); draw(); };
