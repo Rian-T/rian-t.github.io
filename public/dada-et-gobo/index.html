@@ -306,7 +306,7 @@ sup a{color:var(--a);text-decoration:none;font-family:var(--fui);font-size:12px}
    
    <details class="fine"><summary>Plus de réglages</summary>
     <div class="ctl"><span>Puces</span><div class="seg" data-k="cf"><button data-v="1">Nvidia Blackwell</button><button data-v="2.3">Huawei Ascend</button></div></div>
-    <div class="ctl"><span>Modèle frontière, Wh par million de tokens</span><div class="seg" data-k="ek"><button data-v="17">17</button><button data-v="50">50</button><button data-v="75">75</button></div><small>50 à 107 tokens/s par utilisateur, 75 à 212 tokens/s, 17 sans source retrouvée</small></div>
+    <div class="ctl"><span>Modèle frontière, Wh par million de tokens</span><div class="seg" data-k="ek"><button data-v="13">13 · GB300</button><button data-v="17">17 · GB200</button><button data-v="34">34 · B200</button></div><small>Kimi K3.1 Pro, meilleur point mesuré par InferenceX (nov. 2026), serveur complet. Rapide : 0,54 Wh sur GB200.</small></div>
     <div class="ctl"><span>GPU la nuit</span><div class="seg" data-k="fill"><button data-v="0">Au repos</button><button data-v="1">Entraînent</button></div></div>
     <div class="ctl"><span>CO2 de l'électricité</span><div class="seg" data-k="co2"><button data-v="30.2">Mix moyen</button><button data-v="350">Marginal</button></div></div>
    </details>
@@ -352,7 +352,7 @@ const RPG_COL={1:[253,255,143],2:[0,252,3],3:[240,255,98],4:[218,235,0],5:[255,2
 function desat(c,s){const l=.299*c[0]+.587*c[1]+.114*c[2];return 'rgb('+c.map(v=>Math.round(v+(l-v)*s)).join(',')+')'}
 const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 let map=null,ready=false,cur='figs';
-const CART={prevu:['Projets de data centers en France','83 projets en cours, 7,1 GW annoncés<br>7 contestés, 2 bloqués, 1 abandonné, novembre 2026','Cliquer un projet pour les articles. Sources : presse, préfectures, MRAe, RTE, tribunaux. Fond Plan IGN, parcelles RPG 2025'],
+const CART={prevu:['Projets de data centers en France','90 projets actifs, 9,3 GW annoncés<br>17 contestés, 2 bloqués, 1 abandonné, novembre 2026','Cliquer un projet pour les articles. Sources : presse, préfectures, MRAe, RTE, tribunaux. Fond Plan IGN, parcelles RPG 2025'],
  plan:['Réseau public de calcul','96 nœuds départementaux et 6 pôles, 3,7 GW en pointe','Hypothèses : 430 M tokens par actif et par jour, un modèle par an']};
 const KEY={prevu:()=>`<div><i style="background:${css('--a')}"></i>en service ou en chantier</div><div><i style="border:2px solid ${css('--a')};background:var(--paper)"></i>en instruction ou en débat</div><div><i style="border:1.5px dashed ${css('--a')}"></i>annoncé</div><div><i style="border:2px solid #7d8191;text-align:center;font:700 10px/8px var(--fui);color:#5d6170">×</i>abandonné ou bloqué</div><div><i style="border:2.2px solid ${css('--b')}"></i>contesté (recours, mobilisation)</div>`,
  plan:()=>`<div><i style="background:${css('--b')};width:6px;height:6px;margin:0 11px 0 3px"></i>un nœud par département</div><div><i style="background:${css('--b')}"></i>un pôle par bassin</div>`};
@@ -433,8 +433,8 @@ function initMap(){
  });
 }
 const ACT=30946952,POP=66165815;
-const M={tok:500,gen:52.14,labs:1,life:6,fs:95,cf:1,ek:50,fill:0,co2:30.2};
-const NOW_MW=7084,NOW={twh:NOW_MW*.7*8.76/1000};NOW.gw=NOW_MW/1000;NOW.gpu=NOW.gw*550000;NOW.kg=(NOW.twh*30.2/1000+NOW.gpu*.28/6/1e6)*1e9/POP;
+const M={tok:500,gen:52.14,labs:1,life:6,fs:95,cf:1,ek:17,fill:0,co2:30.2};
+const NOW_MW=9274,NOW={twh:NOW_MW*.7*8.76/1000};NOW.gw=NOW_MW/1000;NOW.gpu=NOW.gw*550000;NOW.kg=(NOW.twh*30.2/1000+NOW.gpu*.28/6/1e6)*1e9/POP;
 function calc(){const fs=M.fs/100,eF=.54*M.cf,eK=M.ek*M.cf,mix=fs*eF+(1-fs)*eK;const twhInf=ACT*M.tok*365*mix/1e12;const peakInf=twhInf/8.76*2.06*1000,avgInf=peakInf/2.06;
  const train=M.labs*2.5*M.cf*(52.14/M.gen)*1000/8.76;const trainPk=M.fill?Math.max(0,train-(peakInf-avgInf)):train;const twh=twhInf+train*8.76/1000,peak=peakInf+trainPk,gpu=peak/1000*550000;
  const fab=gpu*.28/M.life/1e6,co2=twh*M.co2/1000+fab;return {fabkg:fab*1e9/POP,twh,gw:peak/1000,gpu,kg:co2*1e9/POP,flash:peakInf*fs*eF/mix,big:peakInf*(1-fs*eF/mix)+trainPk,renew:gpu/M.life,ef:fs*eF/mix}}
