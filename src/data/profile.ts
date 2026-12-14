@@ -12,9 +12,9 @@ export const profile = {
   bio:
     "PhD in AI (Inria Paris, ALMAnaCH). I worked on pretraining data quality for Gaperon, an English-French LLM suite up to 24B, built LLM-curated pretraining data (Biomed-Enriched) and the CamemBERT-bio models, and study how LLM safety behavior changes across languages.",
   stats: {
-    citations: 111,
+    citations: 117,
     hIndex: 5,
-    downloads: "190k+",
+    downloads: "195k+",
   },
   links: [
     { label: "GitHub", href: "https://github.com/Rian-T" },
